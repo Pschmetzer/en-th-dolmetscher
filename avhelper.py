@@ -404,6 +404,21 @@ def find_loopback(mics):
     return [m for m in mics if any(h in str(m.get("name", "")).lower() for h in LOOPBACK_HINTS)]
 
 
+def echo_outputs(outputs, wanted):
+    """Echo-Schutz: welche der gewählten Ausgabegeräte (UID, Name oder Index; leer = Standard, wird übersprungen)
+    sind ein virtuelles Loopback-Gerät? Auf so ein Gerät gelegt, hört die Aufnahme die eigene Wiedergabe
+    (Rückkopplung). Reine Auswertung -> Liste der Namen."""
+    bad = []
+    for want in wanted:
+        idx = match_output(outputs, want)
+        if idx is None:
+            continue
+        name = next((o["name"] for o in outputs if o["index"] == idx), "")
+        if any(h in name.lower() for h in LOOPBACK_HINTS) and name not in bad:
+            bad.append(name)
+    return bad
+
+
 def capture_prep(mics):
     """Bericht für die Systemaudio-Aufnahme: {"ready", "loopback": [...], "hint"}. Reine Auswertung der Geräteliste."""
     lb = find_loopback(mics)

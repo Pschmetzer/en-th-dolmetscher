@@ -30,7 +30,7 @@ German version: [FAQ.md](../FAQ.md). Start here: [QUICKSTART.md](QUICKSTART.md).
 
 **Which shortcuts and voice commands are there?** See [SHORTCUTS.md](SHORTCUTS.md) and [VOICE-COMMANDS.md](VOICE-COMMANDS.md). Voice commands only work if English is one of the two languages.
 
-**What are voice profiles?** Each person reads 8 short sentences once (about a minute). Then their name appears on the bubble, their language decides when detection is unsure, and own words such as names help recognition. The model is not retrained. Voice profiles exist on the Mac only, and recording is only possible in English or Thai.
+**What are voice profiles?** Each person reads 8 short sentences once (about a minute). Then their name appears on the bubble, their language decides when detection is unsure, and own words such as names help recognition. The model is not retrained. Voice profiles exist on the Mac only, and recording is possible in English, Thai, German, Spanish, French, Italian, Portuguese or Dutch.
 
 **Can I prepare sentences for situations like doctor or taxi?** Yes: there are scenario packs (for example doctor, pharmacy, police, restaurant, taxi) with a cultural note and important sentences first, such as allergies. Format and contributing: [PRESETS.md](../PRESETS.md) (German).
 

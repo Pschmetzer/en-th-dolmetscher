@@ -218,3 +218,33 @@ def test_source_start_argument_default_is_mic():
     src = open(d.__file__, encoding="utf-8").read()
     assert re.search(r'add_argument\("--source", choices=SOURCES, default="mic"', src)
     assert d.SOURCES == ("mic", "system")
+
+
+def test_system_echo_check_reports_loopback_output(monkeypatch):
+    seen = []
+    monkeypatch.setattr(d, "emit", lambda e, **kw: seen.append((e, kw)))
+    monkeypatch.setattr(d, "list_outputs", lambda: [{"index": "1", "name": "BlackHole 2ch", "uid": "b"}])
+    monkeypatch.setattr(d, "FFMPEG", False)
+    monkeypatch.setitem(d.OUTPUT, "device", "BlackHole 2ch")
+    d.SOURCE["kind"] = "system"
+
+    class Sync:
+        def __init__(self, target, daemon=None): self.t = target
+        def start(self): self.t()
+    monkeypatch.setattr(d.threading, "Thread", Sync)
+    try:
+        d._check_system_echo_async()
+    finally:
+        d.SOURCE["kind"] = "mic"
+    assert [(e, kw["code"]) for e, kw in seen] == [("error", "system_audio_echo")]
+    assert "system_audio_echo" in d.ERROR_EN
+
+
+def test_echo_outputs_flags_loopback_outputs_only():
+    import avhelper
+    outs = [{"index": "0", "name": "MacBook Speakers", "uid": "a"},
+            {"index": "1", "name": "BlackHole 2ch", "uid": "b"},
+            {"index": "2", "name": "Multi-Output Device", "uid": "c"}]
+    assert avhelper.echo_outputs(outs, ["BlackHole 2ch", "MacBook Speakers"]) == ["BlackHole 2ch"]
+    assert avhelper.echo_outputs(outs, ["2", "c"]) == ["Multi-Output Device"]
+    assert avhelper.echo_outputs(outs, ["", "default", "unbekannt"]) == []

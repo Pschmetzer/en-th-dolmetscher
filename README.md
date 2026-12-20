@@ -150,7 +150,7 @@ Pick *My language* and *Partner's language*. Every pair of these 20 languages wo
 - **iPhone:** the list depends on the device. Languages without on-device recognition are hidden; ⬇︎ means a model, language pack or voice still has to be downloaded, 🌐 means Apple cannot translate the pair on the device (online only). For pairs written in the same script (e.g. English ⇄ German, Russian ⇄ Ukrainian, Chinese ⇄ Japanese) “Automatic” is hidden and you choose the direction by tapping.
 - **Only with Thai in the pair:** ครับ/ค่ะ politeness, the Thai Whisper model, 555 laughter, Thai number words and Thai transliteration (Mac); politeness, Baht calculator, Thai emergency numbers and the built-in phrasebook (iPhone).
 - **Only with English in the pair:** the wake word and voice commands (“Translator, …”), on Mac and iPhone.
-- **Voice profiles** (Mac) are still recorded in English or Thai.
+- **Voice profiles** (Mac) can be recorded in English, Thai, German, Spanish, French, Italian, Portuguese or Dutch; the other languages follow.
 - The new languages are **not yet tested with real speakers**; recognition thresholds are not calibrated for them. The Mac voice list was checked against `edge-tts --list-voices` (Nov 2026).
 
 ## Using the Mac app

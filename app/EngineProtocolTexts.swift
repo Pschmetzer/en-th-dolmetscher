@@ -28,6 +28,7 @@ enum EngineProtocolTexts {
         "profiles_failed": "err_speaker_model", "speak_invalid": "err_speak_invalid",
         "llm_budget": "err_llm_budget", "mic_invalid": "err_mic_invalid",
         "system_audio_missing": "err_system_audio_missing",
+        "system_audio_echo": "err_system_audio_echo",
     ]
     /// Status zu `dropped.code`; fehlt ein Code hier, gilt der allgemeine Text („dropped“).
     static let droppedKeys: [String: String] = [

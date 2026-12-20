@@ -50,7 +50,7 @@ zwischen den zwei Sprachen des Paars; andere Sprachen gelten als `other_language
   asiatische Erkennungs-Labels zählen als Thai, Thai-Modell) greift nur mit Thai im Paar.
 - Sprachbefehle („Translator, …“) sind Englisch und werden **nur mit Englisch im Paar** ausgewertet. Neben
   „Thai only“/„English only“ versteht die Engine die englischen Namen der Tabelle („German only“, „Spanish off“).
-- Zwei-Personen-Modus und Stimmprofile: Profile werden weiter auf Englisch oder Thai angelegt (`--enroll-lang`).
+- Zwei-Personen-Modus und Stimmprofile: Profile lassen sich auf Englisch, Thai, Deutsch, Spanisch, Französisch, Italienisch, Portugiesisch oder Niederländisch anlegen (`--enroll-lang`).
   Rolle „ich“ (englisches Profil) = Englisch, wenn Englisch im Paar ist, sonst meine Sprache; „other“ = die andere.
 - Schrift-Plausibilität (Übersetzung „unübersetzt“ oder in falscher Schrift) nur bei Sprachen mit getrennter
   Schrift (en/th, de/ja, es/ru …); bei gleicher Schrift (de/es, ru/uk, zh/ja) entfällt sie.
@@ -80,7 +80,7 @@ hier stehen, Standardwerte in der Spalte „Standard“.
 | `--no-en`, `--no-th` | | Englisch bzw. Thai nicht übersetzen (nur anzeigen) |
 | `--no-mine`, `--no-partner` | | meine Sprache bzw. Partnersprache nicht übersetzen (nur anzeigen) |
 | `--profiles` | | Stimmprofile als `profiles` ausgeben |
-| `--enroll NAME`, `--enroll-lang en\|th` | `en` | Stimmprofil anlegen (8 Sätze vorlesen) |
+| `--enroll NAME`, `--enroll-lang en\|th\|de\|es\|fr\|it\|pt\|nl` | `en` | Stimmprofil anlegen (8 Sätze vorlesen) |
 | `--delete-profile NAME` | | Stimmprofil löschen (`profile_deleted`) |
 | `--delete-all-profiles` | | alle Stimmprofile samt Sicherungen löschen (`profiles_deleted_all`) |
 | `--vocab NAME WÖRTER` | | eigene Wörter eines Profils, kommagetrennt (`profile_saved`) |
@@ -685,6 +685,7 @@ App-Pipe nicht schnell genug abnahm, siehe Log).
 - **Runde 25 (Engine):** Gruppenmodus (`group_speakers`, `utt.group_speaker`), Systemton-Quelle (`--source`, Steuerfeld `source`,
   Fähigkeiten `feature:group_speakers`, `feature:system_audio`), `state` meldet `group_speakers` und `source`. Fehlercode
   `system_audio_missing` (nur `msg`/`msg_en`; die App zeigt den Freitext, bis sie den Code lokalisiert).
+  Echo-Schutz: liegt im Systemton-Modus ein gewähltes Ausgabegerät (`output_device`, `output_device_me`, `output_device_other`) auf einem Loopback-Gerät, kommt `error` `system_audio_echo` (nur Meldung, es wird nichts umgeleitet).
 - **Runde 25 (Schalter):** `llm_stream`, `llm_router`, `defer`, `parallel_alt`, `stt_prompt`, `speak_numbers` bleiben nach Prüfung
   Standard aus (keine Messung für Router, Stream, Prompt, Zahlen; sie ändern Text/Ton oder die Reihenfolge). Erkennung und
   Transkription sind nicht zusammengelegt: die Erkennung läuft mit `m_det`, Sperre, Profil-Vorrang, Rolle und Gegenprobe brauchen

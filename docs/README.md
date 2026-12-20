@@ -10,13 +10,14 @@ Alle Dokumente im Überblick, nach Zielgruppe sortiert. Neue Dokumente in `docs/
 | [SCHNELLSTART.md](SCHNELLSTART.md) | Installieren und das erste Gespräch in fünf Minuten |
 | [FAQ.md](FAQ.md) | Häufige Fragen |
 | [FEHLERHILFE.md](FEHLERHILFE.md) | Wenn etwas nicht klappt: Mikrofon, Modelle, Netz |
+| [SYSTEMAUDIO.md](SYSTEMAUDIO.md) | Systemton aufnehmen (Video-Anruf), Loopback-Gerät einrichten, Echo-Schutz |
 | [TASTENKUERZEL.md](TASTENKUERZEL.md), [SPRACHBEFEHLE.md](SPRACHBEFEHLE.md) | Tastenkürzel und Sprachbefehle |
 | [DATENSCHUTZ-KURZ.md](DATENSCHUTZ-KURZ.md) | Datenschutz in einer Minute (die ausführliche Fassung: [DATENSCHUTZ.md](DATENSCHUTZ.md)) |
 | [WEB-KOMPATIBILITAET.md](WEB-KOMPATIBILITAET.md) | Welche Browser die Web-Version kann |
 | [en/](en/QUICKSTART.md) · [th/](th/README.md) | Englische und thailändische Fassungen der Benutzerdoku |
 
 Englisch: [QUICKSTART](en/QUICKSTART.md), [FAQ](en/FAQ.md), [TROUBLESHOOTING](en/TROUBLESHOOTING.md),
-[SHORTCUTS](en/SHORTCUTS.md), [VOICE-COMMANDS](en/VOICE-COMMANDS.md), [PRIVACY-SHORT](en/PRIVACY-SHORT.md), [WEB](en/WEB.md).
+[SHORTCUTS](en/SHORTCUTS.md), [VOICE-COMMANDS](en/VOICE-COMMANDS.md), [PRIVACY-SHORT](en/PRIVACY-SHORT.md), [WEB](en/WEB.md), [SYSTEM-AUDIO](en/SYSTEM-AUDIO.md).
 Thai: [QUICKSTART](th/QUICKSTART.md), [FAQ](th/FAQ.md), [PRIVACY-SHORT](th/PRIVACY-SHORT.md), [WEB](th/WEB.md).
 
 ## Ich will mitarbeiten
