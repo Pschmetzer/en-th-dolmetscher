@@ -28,7 +28,7 @@ Englische Fassung: [en/FAQ.md](en/FAQ.md). Einstieg: [SCHNELLSTART.md](SCHNELLST
 
 **Welche Tastenkürzel und Sprachbefehle gibt es?** Siehe [TASTENKUERZEL.md](TASTENKUERZEL.md) und [SPRACHBEFEHLE.md](SPRACHBEFEHLE.md). Sprachbefehle gehen nur, wenn Englisch eine der beiden Sprachen ist.
 
-**Was sind Stimmprofile?** Jede Person liest einmal 8 kurze Sätze (etwa eine Minute) vor. Danach steht ihr Name an der Blase, ihre Sprache entscheidet bei Unsicherheit, und eigene Wörter wie Namen helfen der Erkennung. Das Modell wird dabei nicht nachtrainiert. Es gibt Stimmprofile nur auf dem Mac, und die Aufnahme ist nur auf Englisch oder Thai möglich.
+**Was sind Stimmprofile?** Jede Person liest einmal 8 kurze Sätze (etwa eine Minute) vor. Danach steht ihr Name an der Blase, ihre Sprache entscheidet bei Unsicherheit, und eigene Wörter wie Namen helfen der Erkennung. Das Modell wird dabei nicht nachtrainiert. Es gibt Stimmprofile nur auf dem Mac, und die Aufnahme ist auf Englisch, Thai, Deutsch, Spanisch, Französisch, Italienisch, Portugiesisch oder Niederländisch möglich.
 
 **Kann ich Sätze für Situationen wie Arzt oder Taxi vorbereiten?** Ja: Es gibt Szenario-Pakete (zum Beispiel Arzt, Apotheke, Polizei, Restaurant, Taxi) mit Kulturhinweis und wichtigen Sätzen zuerst, zum Beispiel Allergien. Format und Mitmachen: [PRESETS.md](PRESETS.md).
 

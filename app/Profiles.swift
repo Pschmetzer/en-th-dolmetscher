@@ -14,6 +14,8 @@ struct VoiceProfile: Identifiable, Hashable {
     var polite: String? = nil
     /// So oft wurde der Stimmabdruck im Betrieb nachgeführt (Nr. 182).
     var adapted: Int = 0
+    /// Sprachen mit Einschreibe-Sätzen (`profiles.ENROLL`); Thai und Englisch zuerst.
+    static let enrollLangs = ["th", "en", "de", "es", "fr", "it", "pt", "nl"]
 }
 
 enum EngineRunner {
@@ -397,7 +399,9 @@ struct ProfilesView: View {
             HStack {
                 TextField(L.t("name"), text: $newName).frame(width: 200)
                 Picker(L.t("speaks"), selection: $newLang) {
-                    Text("🇹🇭 " + L.t("thai")).tag("th"); Text("🇬🇧 " + L.t("english")).tag("en")
+                    ForEach(VoiceProfile.enrollLangs, id: \.self) { c in
+                        Text(Langs.flag(c) + " " + Langs.name(c)).tag(c)
+                    }
                 }.frame(width: 230)
                 Spacer()
                 Button {
@@ -427,7 +431,7 @@ struct ProfilesView: View {
     func row(_ p: VoiceProfile) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(p.lang == "th" ? "🇹🇭" : "🇬🇧").font(.title)
+                Text(Langs.flag(p.lang)).font(.title)
                 VStack(alignment: .leading) {
                     Text(p.name).font(.title3.bold())
                     if let e = p.errorRate {

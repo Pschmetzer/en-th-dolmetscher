@@ -9502,7 +9502,7 @@ if __name__ == "__main__":
     ap.add_argument("--no-partner", action="store_true", help="Partnersprache nicht übersetzen (nur anzeigen)")
     ap.add_argument("--profiles", action="store_true", help="Stimmprofile auflisten (JSON)")
     ap.add_argument("--enroll", metavar="NAME", help="Stimmprofil anlegen: 8 Sätze vorlesen")
-    ap.add_argument("--enroll-lang", choices=["en", "th"], default="en")
+    ap.add_argument("--enroll-lang", choices=sorted(__import__("profiles").ENROLL), default="en")
     ap.add_argument("--delete-profile", metavar="NAME")
     ap.add_argument("--delete-all-profiles", action="store_true",
                     help="ALLE Stimmprofile samt Sicherungen löschen (Stimmabdrücke)")
@@ -9581,7 +9581,7 @@ if __name__ == "__main__":
             req = {}
         req = req if isinstance(req, dict) else {}
         a.enroll = req.get("enroll") if isinstance(req.get("enroll"), str) else a.enroll
-        a.enroll_lang = req.get("enroll_lang") if req.get("enroll_lang") in ("en", "th") else a.enroll_lang
+        a.enroll_lang = req.get("enroll_lang") if req.get("enroll_lang") in __import__("profiles").ENROLL else a.enroll_lang
         a.delete_profile = req.get("delete_profile") if isinstance(req.get("delete_profile"), str) else a.delete_profile
         v = req.get("vocab")
         if isinstance(v, list) and len(v) == 2 and all(isinstance(x, str) for x in v):

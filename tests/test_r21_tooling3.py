@@ -203,3 +203,15 @@ def test_enroll_has_eight_sentences_for_each_language():
 def test_ci_has_workflow_lint_job():
     ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "actionlint" in ci and "zizmor" in ci
+
+
+def test_enroll_languages_are_accepted_by_the_engine():
+    import re
+    import profiles
+    assert {"it", "pt", "nl"} <= set(profiles.ENROLL)
+    src = (ROOT / "dolmetscher.py").read_text(encoding="utf-8")
+    assert '--enroll-lang", choices=["en", "th"]' not in src
+    assert 'req.get("enroll_lang") in ("en", "th")' not in src
+    swift = (ROOT / "app" / "Profiles.swift").read_text(encoding="utf-8")
+    m = re.search(r"enrollLangs = \[([^\]]*)\]", swift)
+    assert set(re.findall(r'"(\w+)"', m.group(1))) == set(profiles.ENROLL)

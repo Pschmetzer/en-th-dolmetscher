@@ -9,7 +9,7 @@
 - **Muttersprachliche Prüfung** der Thai-Sätze und der sieben neueren Oberflächensprachen (siehe [MUTTERSPRACHLER.md](MUTTERSPRACHLER.md)). Das ist die wichtigste Lücke.
 - **Test mit echten Sprechern** für die neuen Sprachen: Die Erkennungsschwellen sind für sie noch nicht kalibriert (README, Abschnitt Sprachen).
 - **Benchmark mit echten Stimmen** statt synthetischer (bisher nur synthetische Stimmen, siehe `bench/README.md`).
-- **Stimmprofile** auch für weitere Sprachen; bisher werden sie auf Englisch oder Thai aufgenommen.
+- **Stimmprofile** auch für weitere Sprachen. Status: PR [dc-task:0058147885] – jetzt auf Englisch, Thai, Deutsch, Spanisch, Französisch, Italienisch, Portugiesisch und Niederländisch; für die übrigen Sprachen fehlen noch die Sätze (Muttersprachler-Prüfung der neuen Sätze offen).
 
 ## Mac
 
