@@ -649,6 +649,27 @@ def set_output_device(dev, check=True):
     _check_output_async("device", dev)
 
 
+def _check_system_echo_async():
+    """Echo-Schutz im Systemton-Modus: liegt eine gewählte Ausgabe auf einem Loopback-Gerät, meldet die Engine
+    `error` `system_audio_echo` (nur Meldung, die Wiedergabe wird nicht umgeleitet). Prüfung im Hintergrund."""
+    wanted = [v for v in (OUTPUT["device"], OUTPUT.get("me", ""), OUTPUT.get("other", "")) if v]
+    if not wanted or FFMPEG:
+        return
+
+    def run():
+        import avhelper as _avh
+        try:
+            bad = _avh.echo_outputs(list_outputs(), wanted)
+        except Exception as e:                  # noqa: BLE001 – nur Prüfung
+            log({"system_audio": "echo-pruefung-fehler", "err": _errtxt(e)})
+            return
+        if bad and SOURCE["kind"] == "system":
+            emit("error", code="system_audio_echo",
+                 msg="Ausgabe liegt auf dem Loopback-Gerät „%s“ – die Aufnahme würde die eigene Wiedergabe hören. "
+                     "Anderes Ausgabegerät wählen" % bad[0])
+    threading.Thread(target=run, daemon=True).start()
+
+
 def _check_output_async(key, dev):
     """Im Hintergrund prüfen, ob es das Gerät gibt (error output_not_found); key: "device", "me" oder "other"."""
     def run():
@@ -8725,6 +8746,7 @@ class Mic:
             return self._fail("Mikrofon nicht gefunden – warte auf das Gerät", _retry, "mic_not_found", fatal)
         if system:
             hint("system_audio")           # Ausgabe der Engine nicht auf das Loopback-Gerät legen (sonst hört sie sich)
+            _check_system_echo_async()
         with self.lock:
             if self.on:
                 emit("mic", on=True)
@@ -9254,6 +9276,7 @@ ERROR_EN = {
     "model_offline": "Model not loaded (no network)",
     "profiles_failed": "Voice profiles could not be loaded",
     "system_audio_missing": "No loopback device found - system audio unavailable",
+    "system_audio_echo": "Output is on the loopback device - the recording would hear its own playback; choose another output",
     "reassign_expired": "Sentence is no longer in memory",
     "reassign_empty": "Nothing recognised in that language",
     "translate_failed": "Translation failed",

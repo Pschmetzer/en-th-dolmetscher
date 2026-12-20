@@ -13,7 +13,7 @@
 
 ## Mac
 
-- **Systemaudio mitschneiden** (z. B. die Stimme der Partnerin im Video-Anruf): `avhelper.py list` und `prep` erkennen seit Runde 24 virtuelle Loopback-Geräte (BlackHole und ähnliche). Offen: Auswahl in der App, Anleitung zum Einrichten, Echo-Schutz gegen die eigene Wiedergabe.
+- **Systemaudio mitschneiden** (z. B. die Stimme der Partnerin im Video-Anruf): `avhelper.py list` und `prep` erkennen seit Runde 24 virtuelle Loopback-Geräte (BlackHole und ähnliche). Die Auswahl in der App gibt es (Einstellungen, Aufnahmequelle). Status: PR [dc-task:2586089410] – Anleitung [SYSTEMAUDIO.md](SYSTEMAUDIO.md) und Echo-Schutz (`system_audio_echo`, meldet ein Ausgabegerät auf einem Loopback-Gerät). Offen: nicht auf einem Mac mit Loopback-Gerät erprobt.
 - **Mehr als zwei Sprecher** ohne Profil: `profiles.cluster_speakers` trennt Stimmabdrücke einer Sitzung seit Runde 24 in bis zu acht Gruppen. Offen: Anbindung an die Engine und Beschriftung „Sprecher 3“ im Verlauf.
 - **Verlauf und Stimmprofile verschlüsselt ablegen**: Exportdateien des Verlaufs lassen sich seit Runde 24 mit Passwort verschlüsseln (`history_store.encrypt_bytes`, nur Standardbibliothek). Offen: die laufende Datenbank und die Profile; dafür braucht es einen Schlüssel (Schlüsselbund oder Passwort beim Start) und SQLCipher.
 - Wake-Word und Sprachbefehle auch ohne Englisch im Paar (bisher nur mit Englisch).

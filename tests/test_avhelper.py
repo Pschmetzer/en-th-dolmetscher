@@ -199,3 +199,4 @@ def test_download_progress_im_wm_nur_beim_herunterladen(monkeypatch):
     monkeypatch.setattr(d, "_DOWNLOAD_SAID", {})
     d._wm("small")
     assert calls == [True, False] and entered == ["small"]
+
