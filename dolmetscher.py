@@ -8098,6 +8098,8 @@ def history_password_from_env():
     pw = os.environ.pop(history_store.CLI_PASSWORD_ENV, None)
     if pw:
         HIST_PASS["pw"] = pw
+        import profiles
+        profiles.set_password(pw)       # Stimmprofile liegen dann ebenfalls verschlüsselt
     return bool(pw)
 
 
