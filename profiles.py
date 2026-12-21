@@ -273,16 +273,55 @@ def _quarantine(path, why):
     print(json.dumps({"profile_corrupt": msg}, ensure_ascii=False), file=sys.stderr)
 
 
+# Profile verschlüsselt ablegen (ROADMAP „Verlauf und Stimmprofile“): ist ein Passwort gesetzt (set_password, aus
+# demselben Schlüsselbund-Eintrag wie der Verlauf), schreibt _write_atomic die Datei als DOLHX1-Blob
+# (history_store.encrypt_bytes, nur Standardbibliothek). Alte Klartext-Dateien bleiben lesbar und werden beim
+# nächsten Speichern verschlüsselt. Eine verschlüsselte Datei ohne/mit falschem Passwort ist „gesperrt“:
+# nie in Quarantäne, nie überschrieben, nur ein Hinweis in LOCKED.
+_PW = {"pw": None}
+LOCKED = []
+
+
+def set_password(pw):
+    _PW["pw"] = pw or None
+
+
+def _is_enc(raw):
+    import history_store
+    return raw.startswith(history_store.ENC_MAGIC)
+
+
+def _read_profile_json(path):
+    """-> dict; wirft ProfileLocked bei verschlüsselter Datei ohne passendes Passwort."""
+    with open(path, "rb") as fh:
+        raw = fh.read()
+    if _is_enc(raw):
+        import history_store
+        try:
+            raw = history_store.decrypt_bytes(raw, _PW["pw"] or "")
+        except ValueError as e:
+            raise ProfileLocked(str(e))
+    return json.loads(raw.decode("utf-8"))
+
+
+class ProfileLocked(Exception):
+    pass
+
+
 def _load_file(path):
     try:
-        with open(path, encoding="utf-8") as fh:
-            p = json.load(fh)
+        p = _read_profile_json(path)
         if not isinstance(p, dict) or not isinstance(p.get("name"), str) or not p["name"].strip():
             raise ValueError("kein gültiges Profil")
         p["name"] = _nfc(p["name"])
         p.setdefault("schema_version", 1)
         return p
     except FileNotFoundError:
+        return None
+    except ProfileLocked:
+        msg = "Profil-Datei verschlüsselt: Passwort fehlt oder ist falsch"
+        if msg not in LOCKED:
+            LOCKED.append(msg)
         return None
     except (ValueError, UnicodeDecodeError) as e:
         with _locked():
@@ -353,8 +392,12 @@ def _write_atomic(path, p):
     tmp = "%s.%d.%d.tmp" % (path, os.getpid(), threading.get_ident())
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)    # nie kurz für andere lesbar
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(p, fh, ensure_ascii=False, indent=1)
+        with os.fdopen(fd, "wb") as fh:
+            data = json.dumps(p, ensure_ascii=False, indent=1).encode("utf-8")
+            if _PW["pw"]:
+                import history_store
+                data = history_store.encrypt_bytes(data, _PW["pw"])
+            fh.write(data)
             fh.flush()
             os.fsync(fh.fileno())
         os.replace(tmp, path)

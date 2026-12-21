@@ -4,6 +4,7 @@ User-facing changes, newest first. Numbers in brackets are the pull requests on 
 
 ## Unreleased
 
+- **Voice profiles stored encrypted:** when the history password is set (engine started with `--history` and the password), profile files are written as encrypted blobs (same stdlib cipher as the history export); old plain files stay readable and are encrypted on their next save. A wrong or missing password locks the profiles without moving them to quarantine. The running history database was already encrypted field by field; SQLCipher is not needed.
 - **System audio: setup guide and echo protection:** a new guide ([docs/en/SYSTEM-AUDIO.md](docs/en/SYSTEM-AUDIO.md)) explains how to record a video call with a loopback device. In system audio mode the engine now warns (`system_audio_echo`) when the app's output is set to a loopback device, which would make the recording hear its own playback.
 - **Voice profiles in more languages:** besides English and Thai, a profile can now be recorded in German, Spanish, French, Italian, Portuguese or Dutch (Mac app and `--enroll-lang`). The Italian, Portuguese and Dutch sentences are not yet checked by native speakers.
 - **Laughter is no longer translated as words:** short giggles that speech recognition turns into a repeated word ("Recover, recover, recover.") are now dropped with the status *lachen* instead of being translated and spoken. [#231]
