@@ -45,4 +45,4 @@
 - Zeitbudget für den Benchmark (`bench/latency_budget.py`, Runde 24): als Hinweis im manuellen Benchmark-Lauf; als feste Prüfung erst, wenn es einen Runner mit gleichbleibender Leistung gibt.
 - Benchmark-Baseline für die neuen Zahlen-, Uhrzeit- und Telefonnummern-Fälle auf `main` neu messen (siehe `bench/README.md`).
 - Veröffentlichte Releases mit Signatur und Notarisierung für die Mac-App, regelmäßig statt als „Unreleased“-Stand.
-- Gemeinsame Prüfliste für Muttersprachler als einfaches Formular, damit auch Menschen ohne GitHub mitmachen können.
+- ~~Gemeinsame Prüfliste für Muttersprachler als einfaches Formular, damit auch Menschen ohne GitHub mitmachen können.~~ [x] Status: PR [dc-task:3042873422] – `pruefbogen.html` (Paket wählen, je Satz passt / so besser / unklar, CSV speichern; kein Server, nichts wird gesendet). Offen: Rücklauf per Mail oder Issue-Anhang von Hand (`tools/review_import.py`); die `.strings`- und `L10n*.swift`-Texte sind noch nicht im Formular.

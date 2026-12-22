@@ -25,6 +25,12 @@ Schon ein einziger korrigierter Satz hilft. Du musst nicht programmieren können
    („klingt unhöflich“, „sagt man so nicht“) und deine Muttersprache.
 3. Bei Phrasenpaketen danach `make presets-index` ausführen (siehe [CONTRIBUTING.md](../CONTRIBUTING.md)).
 
+## Formular im Browser (ohne GitHub)
+
+Wer nichts installieren will, öffnet `pruefbogen.html` (bei der Web-Version unter `…/pruefbogen.html`): Paket wählen, je Satz
+*passt*, *so besser* (mit deiner Fassung) oder *unklar*, am Ende **Datei speichern**. Die Eingaben bleiben nur im Browser, nichts wird
+gesendet. Die CSV hat dieselben Spalten wie der Bogen unten; wer sie bekommt, prüft sie mit `tools/review_import.py` (Trockenlauf).
+
 ## Ablauf mit Prüfbogen (Phrasenpakete)
 
 Für viele Sätze auf einmal gibt es Werkzeuge in `tools/` (nur Python-Standardbibliothek):
