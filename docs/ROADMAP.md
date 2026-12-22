@@ -6,9 +6,9 @@
 
 ## Sprache und Qualität
 
-- **Muttersprachliche Prüfung** der Thai-Sätze und der sieben neueren Oberflächensprachen (siehe [MUTTERSPRACHLER.md](MUTTERSPRACHLER.md)). Das ist die wichtigste Lücke.
-- **Test mit echten Sprechern** für die neuen Sprachen: Die Erkennungsschwellen sind für sie noch nicht kalibriert (README, Abschnitt Sprachen).
-- **Benchmark mit echten Stimmen** statt synthetischer (bisher nur synthetische Stimmen, siehe `bench/README.md`).
+- **Muttersprachliche Prüfung** der Thai-Sätze und der sieben neueren Oberflächensprachen (siehe [MUTTERSPRACHLER.md](MUTTERSPRACHLER.md)). Das ist die wichtigste Lücke. Status: PR [dc-task:0129302192] – Prüfbogen auch für die `.strings`-Dateien (`tools/review_strings_export.py`). Offen: die Prüfung selbst durch Muttersprachler; die Texte in `L10n*.swift` sind noch nicht im Bogen.
+- **Test mit echten Sprechern** für die neuen Sprachen: Die Erkennungsschwellen sind für sie noch nicht kalibriert (README, Abschnitt Sprachen). Status: PR [dc-task:0004804734] – Ablauf in `bench/README.md` (Abschnitt „Echte Stimmen aufnehmen“). Offen: die Aufnahmen und die Kalibrierung; für die neuen Sprachen gibt es noch keine Fälle in `bench/cases.json`.
+- **Benchmark mit echten Stimmen** statt synthetischer (bisher nur synthetische Stimmen, siehe `bench/README.md`). Status: PR [dc-task:3020975164] – `bench/recording_sheet.py` zeigt, was vorzulesen ist und was in `bench/audio/real/` fehlt. Offen: die Aufnahmen und eine Baseline mit echten Stimmen.
 - **Stimmprofile** auch für weitere Sprachen. Status: PR [dc-task:0058147885] – jetzt auf Englisch, Thai, Deutsch, Spanisch, Französisch, Italienisch, Portugiesisch und Niederländisch; für die übrigen Sprachen fehlen noch die Sätze (Muttersprachler-Prüfung der neuen Sätze offen).
 
 ## Mac
