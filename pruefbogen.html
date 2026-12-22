@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<title>Thai-Sätze prüfen – Dolmetscher</title>
+<style>
+:root{--bg:#fff;--fg:#1c1c1e;--mut:#6b6b70;--line:#d6d6db;--acc:#0a5bd8;--ok:#1a7f37;--bad:#b42318;--card:#f6f6f8}
+@media (prefers-color-scheme:dark){:root{--bg:#111113;--fg:#f2f2f4;--mut:#a0a0a8;--line:#3a3a40;--acc:#6aa5ff;--ok:#4cc26a;--bad:#ff8a80;--card:#1c1c1f}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg)}
+main{max-width:46rem;margin:0 auto;padding:1rem}
+h1{font-size:1.4rem;margin:.5rem 0}
+p,li{overflow-wrap:anywhere}
+.mut{color:var(--mut);font-size:.9rem}
+label,button,select,input,textarea{font:inherit;color:inherit}
+select,input[type=text],textarea{width:100%;padding:.55rem;border:1px solid var(--line);border-radius:.5rem;background:var(--bg)}
+button{min-height:44px;padding:.5rem 1rem;border:1px solid var(--line);border-radius:.5rem;background:var(--card);cursor:pointer}
+button.primary{background:var(--acc);color:#fff;border-color:var(--acc)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+.row{border:1px solid var(--line);border-radius:.75rem;padding:.75rem;margin:.75rem 0;background:var(--card)}
+.row.crit{border-left:6px solid var(--bad)}
+.en{font-weight:600}
+.th{font-size:1.25rem;margin:.25rem 0 .5rem}
+.opts{display:flex;flex-wrap:wrap;gap:.5rem;margin:.5rem 0}
+.opts label{display:inline-flex;align-items:center;gap:.4rem;min-height:44px;padding:0 .8rem;border:1px solid var(--line);border-radius:.5rem;background:var(--bg);cursor:pointer}
+.opts input{width:1.2rem;height:1.2rem}
+.bar{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:.6rem 0;display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.state{min-height:1.5rem}
+.err{color:var(--bad)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Thai-Sätze prüfen</h1>
+<p>Danke, dass du hilfst! Du brauchst <strong>kein GitHub</strong>. Lies die Sätze, sag bei jedem, ob das Thai stimmt, und lade am Ende die Datei herunter. Schon ein paar Sätze helfen.</p>
+<ol>
+<li>Paket wählen (die wichtigen Sätze mit <strong>Notfall</strong>-Markierung stehen zuerst).</li>
+<li>Je Satz: <em>passt</em>, <em>so besser</em> (dann deine Fassung eintragen) oder <em>unklar</em>. Nicht sicher? Einfach offen lassen.</li>
+<li><strong>Datei speichern</strong> und an die Betreuenden schicken (E-Mail oder Anhang in einem Issue). Bitte keine echten Gespräche, Namen oder persönlichen Daten eintragen.</li>
+</ol>
+<p class="mut">Deine Eingaben bleiben nur in diesem Browser (lokaler Speicher) und werden nirgends hingeschickt. Mehr: <a href="docs/MUTTERSPRACHLER.md">Hinweise für Muttersprachler</a>.</p>
+
+<p><label for="pack">Paket</label>
+<select id="pack" aria-describedby="state"><option value="">Pakete werden geladen …</option></select></p>
+<p><label><input type="checkbox" id="onlycrit"> Nur wichtige Sätze (Notfall, Allergie, Polizei)</label></p>
+<p class="state" id="state" role="status" aria-live="polite"></p>
+<div id="list"></div>
+<div class="bar" id="bar" hidden>
+<button class="primary" id="save" type="button">Datei speichern (CSV)</button>
+<button id="reset" type="button">Eingaben dieses Pakets löschen</button>
+<span id="count" class="mut" aria-live="polite"></span>
+</div>
+</main>
+<script>
+'use strict';
+var COLUMNS = ['id', 'en', 'de', 'th', 'Status', 'Korrektur', 'Kommentar'];
+var STATUSES = ['ok', 'korrigiert', 'unklar'];
+var STORE = 'pruefbogen-v1:';
+
+// Formelschutz wie tools/_reviewlib.py: gefährliche Anfänge bekommen ein Hochkomma.
+function protect(v) {
+  var s = String(v);
+  return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
+}
+function csvCell(v) {
+  var s = protect(v);
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+// Zeilen: {id, en, th, status, fix, comment}. Gleiches Format wie tools/review_export.py (UTF-8 mit BOM, CRLF).
+function buildCsv(rows) {
+  var out = [COLUMNS.join(',')];
+  rows.forEach(function (r) {
+    var status = STATUSES.indexOf(r.status) >= 0 ? r.status : '';
+    var fix = status === 'korrigiert' ? String(r.fix || '').trim() : '';
+    if (status === 'korrigiert' && !fix) status = '';   // ohne Fassung zählt es als offen (der Import lehnt es sonst ab)
+    out.push([r.id, r.en, '', r.th, status, fix, String(r.comment || '').trim()].map(csvCell).join(','));
+  });
+  return '\ufeff' + out.join('\r\n') + '\r\n';
+}
+// Reihenfolge wie in den Apps: wichtige Sätze zuerst; die ID zählt die Position in der Datei.
+function packRows(pack, onlyCritical) {
+  var all = (pack.phrases || []).map(function (p, i) {
+    return { id: pack.id + ':' + String(i + 1).padStart(2, '0'), en: p.en || '', th: p.th || '', critical: !!p.critical };
+  });
+  var order = all.map(function (_, i) { return i; }).sort(function (a, b) {
+    return (all[a].critical ? 0 : 1) - (all[b].critical ? 0 : 1) || a - b;
+  });
+  return order.map(function (i) { return all[i]; }).filter(function (r) { return !onlyCritical || r.critical; });
+}
+
+var cur = { pack: null, rows: [], answers: {} };
+var $ = function (id) { return document.getElementById(id); };
+var L = { ok: 'passt', korrigiert: 'so besser', unklar: 'unklar' };
+
+function load() { try { return JSON.parse(localStorage.getItem(STORE + cur.pack.id)) || {}; } catch (e) { return {}; } }
+function persist() { try { localStorage.setItem(STORE + cur.pack.id, JSON.stringify(cur.answers)); } catch (e) { /* privater Modus: dann bleibt es nur in der Seite */ } }
+function updateCount() {
+  var done = cur.rows.filter(function (r) { var a = cur.answers[r.id]; return a && a.status; }).length;
+  $('count').textContent = done + ' von ' + cur.rows.length + ' beantwortet';
+}
+function render() {
+  var list = $('list'); list.textContent = '';
+  cur.rows.forEach(function (r) {
+    var a = cur.answers[r.id] || (cur.answers[r.id] = {});
+    var box = document.createElement('div'); box.className = 'row' + (r.critical ? ' crit' : '');
+    var en = document.createElement('div'); en.className = 'en'; en.textContent = (r.critical ? 'Notfall · ' : '') + r.en;
+    var th = document.createElement('div'); th.className = 'th'; th.lang = 'th'; th.textContent = r.th;
+    var opts = document.createElement('div'); opts.className = 'opts'; opts.setAttribute('role', 'radiogroup'); opts.setAttribute('aria-label', 'Ist das Thai richtig? ' + r.en);
+    var fixWrap = document.createElement('div'); fixWrap.hidden = a.status !== 'korrigiert';
+    var fix = document.createElement('input'); fix.type = 'text'; fix.lang = 'th'; fix.maxLength = 200; fix.value = a.fix || '';
+    fix.setAttribute('aria-label', 'Bessere Thai-Fassung für: ' + r.en); fix.placeholder = 'Deine Thai-Fassung';
+    fix.addEventListener('input', function () { a.fix = fix.value; persist(); });
+    fixWrap.appendChild(fix);
+    STATUSES.forEach(function (s) {
+      var lab = document.createElement('label'), inp = document.createElement('input');
+      inp.type = 'radio'; inp.name = 'st-' + r.id; inp.checked = a.status === s;
+      inp.addEventListener('change', function () { a.status = s; fixWrap.hidden = s !== 'korrigiert'; persist(); updateCount(); if (s === 'korrigiert') fix.focus(); });
+      lab.appendChild(inp); lab.appendChild(document.createTextNode(L[s])); opts.appendChild(lab);
+    });
+    var com = document.createElement('input'); com.type = 'text'; com.maxLength = 500; com.value = a.comment || '';
+    com.placeholder = 'Kommentar (optional), z. B. „klingt unhöflich“'; com.setAttribute('aria-label', 'Kommentar zu: ' + r.en);
+    com.addEventListener('input', function () { a.comment = com.value; persist(); });
+    box.appendChild(en); box.appendChild(th); box.appendChild(opts); box.appendChild(fixWrap); box.appendChild(com);
+    list.appendChild(box);
+  });
+  $('bar').hidden = !cur.rows.length;
+  updateCount();
+}
+function show(pack) {
+  cur.pack = pack; cur.answers = load();
+  cur.rows = packRows(pack, $('onlycrit').checked);
+  $('state').className = 'state'; $('state').textContent = cur.rows.length ? '' : 'In diesem Paket gibt es keine wichtigen Sätze.';
+  render();
+}
+function fail(msg) { $('state').className = 'state err'; $('state').textContent = msg; }
+function choose() {
+  var id = $('pack').value; $('list').textContent = ''; $('bar').hidden = true;
+  if (!id) return;
+  $('state').className = 'state'; $('state').textContent = 'Lädt …';
+  fetch('presets/' + encodeURIComponent(id) + '.json').then(function (r) {
+    if (!r.ok) throw new Error(r.status); return r.json();
+  }).then(function (d) { d.id = d.id || id; show(d); }).catch(function () { fail('Das Paket konnte nicht geladen werden. Bitte Seite neu laden.'); });
+}
+function save() {
+  var rows = packRows(cur.pack, false).map(function (r) {   // immer das ganze Paket, damit die Datei zur Prüfung passt
+    var a = cur.answers[r.id] || {};
+    return { id: r.id, en: r.en, th: r.th, status: a.status, fix: a.fix, comment: a.comment };
+  });
+  var blob = new Blob([buildCsv(rows)], { type: 'text/csv;charset=utf-8' });
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'pruefbogen-' + cur.pack.id + '.csv';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+}
+if (typeof document !== 'undefined' && document.getElementById('pack')) {
+  $('pack').addEventListener('change', choose);
+  $('onlycrit').addEventListener('change', function () { if (cur.pack) show(cur.pack); });
+  $('save').addEventListener('click', save);
+  $('reset').addEventListener('click', function () {
+    if (!window.confirm('Alle Eingaben dieses Pakets löschen?')) return;
+    cur.answers = {}; persist(); render();
+  });
+  fetch('presets-index.json').then(function (r) { return r.json(); }).then(function (d) {
+    var sel = $('pack'); sel.textContent = '';
+    var o = document.createElement('option'); o.value = ''; o.textContent = 'Bitte wählen …'; sel.appendChild(o);
+    (d.packs || []).forEach(function (p) {
+      var op = document.createElement('option'); op.value = p.id;
+      op.textContent = ((p.names && (p.names.de || p.names.en)) || p.id) + ' (' + p.phrases + ')';
+      sel.appendChild(op);
+    });
+  }).catch(function () { fail('Die Paketliste konnte nicht geladen werden. Bitte Seite neu laden.'); });
+}
+</script>
+</body>
+</html>
