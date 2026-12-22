@@ -470,15 +470,22 @@ class Store:
                     continue
                 tr = r.get("translation") if isinstance(r.get("translation"), str) else None
                 lang = r.get("lang") if isinstance(r.get("lang"), str) else None
+                tb = None
+                if isinstance(r.get("t_begin"), str):
+                    try:
+                        tb = datetime.strptime(r["t_begin"], "%Y-%m-%dT%H:%M:%S.%fZ").replace(
+                            tzinfo=timezone.utc).timestamp()
+                    except ValueError:
+                        tb = None
                 cur = self.db.execute(
-                    "INSERT INTO utt (ts, session, lang, text, translation, translit, conf, provider, role, speaker)"
-                    " VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    "INSERT INTO utt (ts, session, lang, text, translation, translit, conf, provider, role, speaker,"
+                    " t_begin) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                     (ts, sess, lang, self._enc("text", body), self._enc("translation", tr),
                      self._enc("translit", r.get("translit") if isinstance(r.get("translit"), str) else None),
                      r.get("confidence") if isinstance(r.get("confidence"), (int, float)) else None,
                      r.get("provider") if isinstance(r.get("provider"), str) else None,
                      r.get("role") if r.get("role") in ("me", "other") else None,
-                     self._enc("speaker", r.get("speaker") if isinstance(r.get("speaker"), str) else None)))
+                     self._enc("speaker", r.get("speaker") if isinstance(r.get("speaker"), str) else None), tb))
                 if self.fts:
                     self.db.execute("INSERT INTO utt_fts (rowid, text, translation) VALUES (?,?,?)",
                                     (cur.lastrowid, body, tr or ""))
@@ -514,11 +521,15 @@ class Store:
         if n:
             for r in rows:
                 with self.lock:
-                    near = self.db.execute(
-                        "SELECT * FROM utt WHERE session = ? AND id BETWEEN ? AND ? AND id != ? ORDER BY id",
-                        (r["session"], r["id"] - n, r["id"] + n, r["id"]))
-                    cols = [c[0] for c in near.description]
-                    found = near.fetchall()
+                    before = self.db.execute(       # IDs können Lücken haben (gelöscht/ersetzt): nächste Zeilen holen
+                        "SELECT * FROM utt WHERE session = ? AND id < ? ORDER BY id DESC LIMIT ?",
+                        (r["session"], r["id"], n))
+                    cols = [c[0] for c in before.description]
+                    found = before.fetchall()[::-1]
+                    after = self.db.execute(
+                        "SELECT * FROM utt WHERE session = ? AND id > ? ORDER BY id LIMIT ?",
+                        (r["session"], r["id"], n))
+                    found += after.fetchall()
                 r["context"] = [{"id": x["id"], "lang": x["lang"], "text": x["text"], "translation": x["translation"]}
                                 for x in (self._plain(dict(zip(cols, y))) for y in found)]
         return rows
@@ -679,7 +690,9 @@ def export(rows, fmt):
         return json.dumps([{"time": _iso(r["ts"]), "session": r["session"], "lang": r["lang"], "text": r["text"],
                             "translation": r["translation"], "translit": r["translit"],
                             "confidence": r["conf"], "provider": r["provider"],
-                            **{k: r[k] for k in WHO if r.get(k)}} for r in rows],
+                            **{k: r[k] for k in WHO if r.get(k)},
+                            **({"t_begin": _iso(r["t_begin"])} if isinstance(r.get("t_begin"), (int, float))
+                               and math.isfinite(r["t_begin"]) else {})} for r in rows],
                           ensure_ascii=False, indent=2) + "\n"
     if fmt == "txt":
         return "".join(_flat(r["translation"]) + "\n" for r in rows if r["translation"])
@@ -845,8 +858,9 @@ class Recorder:
         if self.on:
             self.last_error = None
             try:
-                if passphrase and self.store is not None and not self.store.encrypted:
-                    self.store.close()                # Passwort gesetzt: nie weiter in die Klartext-Datei schreiben
+                if (passphrase and self.store is not None
+                        and (not self.store.encrypted or getattr(self.store, "_passphrase", None) != passphrase)):
+                    self.store.close()                # Passwort gesetzt/geändert: nie mit altem Schlüssel/Klartext weiterschreiben
                     self.store = None
                 self.store = self.store or (Store(passphrase=passphrase) if passphrase else Store())
                 if self.keep_days:

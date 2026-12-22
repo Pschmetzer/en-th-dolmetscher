@@ -89,7 +89,7 @@ def test_history_password_never_logged_or_in_file():
     assert "SecItemAdd" in m and "writeFile" not in m and "write(to" not in m   # nur Schlüsselbund
     assert "kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly" in m
     # CLI-Aufrufe des Verlaufs bekommen das Passwort, andere nicht
-    assert "needsEnv(args: args)" in src("Profiles.swift")
+    assert "needsEnv(args: args + (request != nil" in src("Profiles.swift")
     assert "DOLMETSCHER_HISTORY_PASSWORD" in ENGINE
 
 

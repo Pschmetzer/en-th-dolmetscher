@@ -66,7 +66,7 @@ def test_helper_processes_get_no_api_key():
     assert "Paths.engineEnvironment(includeKey: true)" not in APP["Engine.swift"]
     assert '["api_key": key]' in APP["Engine.swift"]
     # Runde 26: nur Verlauf-Aufrufe bekommen das Verlauf-Passwort
-    assert "engineEnvironment(historyPassword: HistoryPasswordLogic.needsEnv(args: args))" in APP["Profiles.swift"]
+    assert "engineEnvironment(historyPassword: HistoryPasswordLogic.needsEnv(args: args + (request != nil" in APP["Profiles.swift"]
     assert "includeKey: true" not in APP["Profiles.swift"]
 
 

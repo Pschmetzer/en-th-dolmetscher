@@ -106,7 +106,10 @@ enum HistoryPasswordLogic {
     }
 
     /// Die CLI-Aufrufe mit Verlauf (`--history-export`, `--history-clear`, `--history-purge` …) brauchen das Passwort.
-    static func needsEnv(args: [String]) -> Bool { args.contains { $0.hasPrefix("--history") } }
+    /// Auch die Stimmprofil-Aufrufe (liegen mit demselben Passwort verschlüsselt).
+    static func needsEnv(args: [String]) -> Bool {
+        args.contains { $0.hasPrefix("--history") || ["--profiles", "--profile-stdin", "--delete-all-profiles"].contains($0) }
+    }
 
     static func apply(to env: inout [String: String], enabled: Bool, password: String?) {
         env[envName] = nil
