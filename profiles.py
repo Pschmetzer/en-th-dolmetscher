@@ -367,6 +367,13 @@ def _target_path(name):
     found = _locate(name)
     if found:
         return found
+    for f in _files():                           # gesperrte Datei könnte dieses Profil sein: nie duplizieren/überschreiben
+        try:
+            _read_profile_json(os.path.join(PROFILE_DIR, f))
+        except ProfileLocked:
+            raise
+        except (OSError, ValueError):
+            pass
     stem = _safe(name)
     taken = {f.lower() for f in os.listdir(PROFILE_DIR)}
     if stem.lower() + ".json" in taken:
@@ -493,6 +500,21 @@ def rename_profile(old, new):
     return p
 
 
+def _write_bytes_atomic(path, data):
+    tmp = "%s.%d.%d.tmp" % (path, os.getpid(), threading.get_ident())
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.remove(tmp)
+        raise
+
+
 def _backup(name):
     """Altes Profil vor dem Überschreiben sichern (<datei>.json.<zeit>.bak, wird nicht als Profil geladen).
     Nur die letzten MAX_BACKUPS bleiben."""
@@ -503,6 +525,17 @@ def _backup(name):
     shutil.copy2(path, dest)
     os.chmod(dest, 0o600)
     baks = [f for f in _side_files(path) if f.endswith(".bak")]
+    if _PW["pw"]:                                # Migration: Klartext-Sicherungen nicht liegen lassen
+        import history_store
+        for f in baks:
+            try:
+                with open(f, "rb") as fh:
+                    raw = fh.read()
+                if not _is_enc(raw):
+                    _write_bytes_atomic(f, history_store.encrypt_bytes(raw, _PW["pw"]))
+            except OSError:
+                with contextlib.suppress(OSError):
+                    os.remove(f)                 # lieber keine Sicherung als eine im Klartext
     for f in baks[:-MAX_BACKUPS]:
         with contextlib.suppress(OSError):
             os.remove(f)
@@ -1296,6 +1329,10 @@ def enroll(name, lang, record_one, transcribe, emit, spk=None):
             p["embedding_extra"] = extra
         if old.get("polite") in ("krub", "ka"):          # Neu-Aufnahme behält die Höflichkeitsform
             p["polite"] = old["polite"]
-        save_profile(p)
+        try:
+            save_profile(p)
+        except ProfileLocked:                    # verschlüsselte Profile ohne passendes Passwort: nichts schreiben
+            emit("enroll_failed", reason="Profile sind verschlüsselt: Passwort fehlt oder ist falsch", code="locked")
+            return None
     emit("enroll_done", profile=public(p))
     return p

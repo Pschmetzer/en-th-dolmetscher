@@ -611,6 +611,8 @@ def set_output_route(direction, dev, check=True):
              msg="Ausgabegerät nur mit PyAV wählbar (DOLMETSCHER_FFMPEG gesetzt) – Systemstandard")
     elif check and OUTPUT[direction]:
         _check_output_async(direction, OUTPUT[direction])
+        if SOURCE["kind"] == "system":
+            _check_system_echo_async()          # Loopback-Ausgabe nach Start des Systemtons: Echo-Warnung wiederholen
     return True
 
 
@@ -647,6 +649,8 @@ def set_output_device(dev, check=True):
     if not (check and dev):
         return
     _check_output_async("device", dev)
+    if SOURCE["kind"] == "system":
+        _check_system_echo_async()              # Loopback-Ausgabe nach Start des Systemtons: Echo-Warnung wiederholen
 
 
 def _check_system_echo_async():
@@ -7990,8 +7994,10 @@ def apply_control(eng, d):
             hp = d["history_password"]
             if hp is None or hp == "":
                 HIST_PASS["pw"] = None
+                __import__("profiles").set_password(None)
             elif isinstance(hp, str) and len(hp) <= 256:
                 HIST_PASS["pw"] = hp
+                __import__("profiles").set_password(hp)
             else:
                 _control_invalid("history_password")
         ok, v = _flag(d, "history")
@@ -8124,6 +8130,8 @@ def _history_file_pos(pos):
     import history_store
     rec = history_store.RECORDER
     if rec.on:
+        if not rec.file_base:                  # Verlauf (ohne --subtitles): Zeiten ab jetzt, nicht ab 1970 (sonst sofort gelöscht)
+            rec.file_base = time.time() - pos
         rec.file_pos = pos
 
 
@@ -9606,7 +9614,7 @@ if __name__ == "__main__":
             req = {}
         req = req if isinstance(req, dict) else {}
         a.enroll = req.get("enroll") if isinstance(req.get("enroll"), str) else a.enroll
-        a.enroll_lang = req.get("enroll_lang") if req.get("enroll_lang") in __import__("profiles").ENROLL else a.enroll_lang
+        a.enroll_lang = req.get("enroll_lang") if isinstance(req.get("enroll_lang"), str) and req.get("enroll_lang") in __import__("profiles").ENROLL else a.enroll_lang
         a.delete_profile = req.get("delete_profile") if isinstance(req.get("delete_profile"), str) else a.delete_profile
         v = req.get("vocab")
         if isinstance(v, list) and len(v) == 2 and all(isinstance(x, str) for x in v):
@@ -9623,8 +9631,8 @@ if __name__ == "__main__":
     import history_store
     if history_store.wants_cli(a):
         sys.exit(history_store.run_cli(a))
+    history_password_from_env()                      # Runde 25: Passwort schon vor dem ersten Schreiben (auch für Stimmprofile)
     if a.history:
-        history_password_from_env()                  # Runde 25: Passwort schon vor dem ersten Schreiben
         history_enable(True, a.history_days)
     JSON, BARGE_IN, LOG_TEXT, METER, DENOISE = a.json, a.barge_in, a.log_text, a.meter, a.denoise
     _lp = (a.langs or "").split(",")
@@ -9737,6 +9745,7 @@ if __name__ == "__main__":
     if a.json and not a.file:
         control_loop(eng, jobs)
     if a.file:
+        file_offset = 0.0
         for f in a.file:   # PyAV (über faster-whisper) bzw. DOLMETSCHER_FFMPEG dekodieren
             name = os.path.basename(f)
             try:
@@ -9744,9 +9753,10 @@ if __name__ == "__main__":
                 if audio.size < MIN_UTT * SR:
                     emit("error", code="file_empty", msg=f"{name}: keine Audiodaten")
                     continue
-                pos = 0.0
+                pos = file_offset                  # mehrere Dateien: Zeitleiste läuft weiter statt bei 0 neu zu beginnen
                 for chunk in split_long(audio):    # lange Dateien an leisen Stellen teilen
                     pos += chunk.size / SR
+                    file_offset = pos
                     _history_file_pos(pos)         # Verlauf/Untertitel: Zeit = Position in der Datei
                     while not a.mute and eng.speaker.pending() >= 2 and not STOP.is_set():
                         time.sleep(0.1)            # Vorlesen nachkommen lassen: kein Satz wird übersprungen
