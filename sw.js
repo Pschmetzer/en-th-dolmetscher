@@ -98,7 +98,12 @@ const audioTrim = c => c.keys().then(k => Promise.all(k.filter(r => r.url !== OP
 function audioSlice(hit, req) {   // Teilabrufe (Range) aus dem Speicher bedienen: Safari und iOS verlangen sie bei Audio
   const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') || '');
   if (!m) return hit;
-  return hit.blob().then(b => { const a = m[1] ? +m[1] : 0, z = m[2] ? Math.min(+m[2], b.size - 1) : b.size - 1;
+  return hit.blob().then(b => {
+    let a, z;
+    if (m[1]) { a = +m[1]; z = m[2] ? Math.min(+m[2], b.size - 1) : b.size - 1; }
+    else if (m[2] && +m[2] > 0) { a = Math.max(0, b.size - +m[2]); z = b.size - 1; }   // Suffix: die letzten N Bytes
+    else { a = b.size; z = -1; }
+    if (a >= b.size || z < a) return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + b.size } });
     return new Response(b.slice(a, z + 1), { status: 206, headers: { 'Content-Type': b.type || 'audio/mpeg', 'Content-Range': 'bytes ' + a + '-' + z + '/' + b.size } }); });
 }
 function audioResponse(e, req, url) {

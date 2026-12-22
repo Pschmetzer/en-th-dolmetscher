@@ -757,8 +757,9 @@ def export_stream(store, fmt, write, session=None):
     who = []
     if fmt == "csv":
         with store.lock:
+            sess_sql, sess_args = (" AND session = ?", (session,)) if session else ("", ())
             who = [k for k in WHO if store.db.execute(
-                f"SELECT 1 FROM utt WHERE {k} IS NOT NULL AND {k} != '' LIMIT 1").fetchone()]
+                f"SELECT 1 FROM utt WHERE {k} IS NOT NULL AND {k} != ''{sess_sql} LIMIT 1", sess_args).fetchone()]
         buf = io.StringIO()
         csv.writer(buf, lineterminator="\n").writerow(
             ["time", "session", "lang", "text", "translation", "translit", "confidence", "provider", *who])
