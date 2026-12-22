@@ -35,6 +35,15 @@ Für viele Sätze auf einmal gibt es Werkzeuge in `tools/` (nur Python-Standardb
 4. Ein Paket steht erst auf `reviewed: true`, wenn der Bogen **alle** seine Sätze mit `ok` oder `korrigiert` bestätigt.
 5. `python3 tools/review_status.py` zeigt den Fortschritt je Paket (mit `--sheet bogen.csv` auch je Satz).
 
+## Prüfbogen für die Oberflächensprachen
+
+`python3 tools/review_strings_export.py ja --out ja.csv` (auch `ko`, `zh-Hans`, `vi`, `id`, `es`, `fr`) schreibt die
+Texte aus `ios/Dolmetscher/<sprache>.lproj/Localizable.strings` in einen Bogen: links der englische Text, daneben die
+bisherige Übersetzung. Eintragen: *Status* `ok`, `korrigiert` oder `unklar`, bei `korrigiert` die neue Fassung in
+*Korrektur*. **Grenze:** Der Bogen enthält nur die `.strings`-Dateien. Die meisten Texte stehen in `L10n*.swift` und
+`app/L10n.swift`; die fehlen noch. Einen Bogen zurückzuführen geht bisher von Hand (Pull Request mit der Datei); ein
+Import wie bei den Phrasenpaketen gibt es nicht.
+
 ## Worauf achten?
 
 - **Bedeutung:** Wird nichts verdreht, vor allem bei Zahlen, Preisen, Zeiten, Allergien, Medikamenten?

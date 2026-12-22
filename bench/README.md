@@ -89,6 +89,22 @@ Was die Zahlen aussagen und was nicht:
 - Der Benchmark gibt die ganze Datei direkt an `process()` weiter, Mikrofon und VAD-Schnitt im Recorder laufen nicht mit. Trotzdem zeigen die langen Fälle (th27, th28, ca. 17–18 s) das Abschneiden. Die Ursache liegt also in der Erkennung selbst und nicht nur im Recorder: Mit `max_new_tokens=160` in `_stt` bricht das Thai-Modell nach etwa 80 Tokens ab (CER ca. 47 %). Ohne die Grenze liegt die CER bei ca. 2 %.
 - `process()` hebt leise Aufnahmen an (Spitze < 0,5). `--quiet` allein ändert deshalb wenig, sinnvoll ist es vor allem zusammen mit `--noise`.
 
+## Echte Stimmen aufnehmen
+
+Der Benchmark nimmt Aufnahmen aus `bench/audio/real/` vor den synthetischen. So geht es:
+
+```sh
+python3 bench/recording_sheet.py --lang th --missing            # was noch vorzulesen ist
+python3 bench/recording_sheet.py --lang th --format md          # als Tabelle zum Ausdrucken
+python3 bench/recording_sheet.py --tags num,phone --missing     # nur Zahlen und Telefonnummern
+```
+
+1. Die Person liest den Text **wörtlich** vor, in normalem Tempo, in ihrer üblichen Umgebung. Je Fall eine Datei `<id>.wav` (oder `.m4a`, `.mp3`, `.flac`) in `bench/audio/real/`. Der Ordner wird nicht eingecheckt.
+2. Mehrere Sprecher: je Person einen eigenen Ordner anlegen und mit `--audio-dir` arbeiten, oder die Läufe getrennt speichern (`--json-out`). Im Ergebnis zählt `real` die echten Aufnahmen.
+3. Nur mit Einverständnis aufnehmen und keine echten Gespräche, Namen oder Telefonnummern vorlesen; die Texte in `cases.json` sind erfunden.
+4. Messen wie oben (`run_bench.py`). Zahlen aus echten Stimmen nie mit denen der synthetischen Baseline mischen: eine eigene Datei, eigene Baseline.
+5. Schwellen (`MIN_LANG_P`, `MIN_LOGPROB`) erst ändern, wenn mehrere Sprecher dasselbe zeigen. Neue Sprachen brauchen zuerst eigene Fälle in `cases.json`; sie fehlen noch.
+
 ## 4. Übersetzung automatisch bewerten
 
 ```sh
