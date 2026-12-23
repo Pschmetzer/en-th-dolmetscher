@@ -18,7 +18,7 @@
 - **Verlauf und Stimmprofile verschlüsselt ablegen**: Status: PR [dc-task:0369976335]. Der Verlauf liegt mit Passwort feldweise verschlüsselt in `history-enc.sqlite` (kein SQLCipher nötig), Exportdateien ebenfalls (`history_store.encrypt_bytes`); die Profildateien werden jetzt mit demselben Passwort verschlüsselt geschrieben (`profiles.set_password`, alte Klartext-Dateien bleiben lesbar und werden beim nächsten Speichern umgestellt). Offen: Mac-App übergibt das Passwort noch nicht an Profil-Aufrufe ohne `--history`, und `.bak`-Sicherungen alter Klartext-Profile bleiben bis zum Löschen unverschlüsselt.
 - Wake-Word und Sprachbefehle auch ohne Englisch im Paar (bisher nur mit Englisch).
 - ~~Konversationsmodus, Antwortkarten und Lernmodus wie auf dem iPhone.~~ Status: PR [dc-task:2744422220] – Gesprächsfenster (⇧⌘D) und Karteikarten im Lern-Fenster. Offen: in der laufenden Mac-App erproben.
-- Intel-Macs: Die App ist bisher nur für Apple Silicon gebaut.
+- Intel-Macs: Die App ist bisher nur für Apple Silicon gebaut. Status: PR [dc-task:0617318242] – `DOLMETSCHER_ARCH=x86_64 ./build.sh` baut die App für Intel (Swift-Ziel, Info.plist, Stempel; `setup-env.sh` lässt x86_64 zu; Whisper läuft dort auf der CPU, `hwprofile` empfiehlt „small“). Offen: nicht auf einem Intel-Mac erprobt; Wheels des Locks für macOS x86_64 prüfen; kein fertiges Release für Intel.
 
 ## iPhone und iPad
 

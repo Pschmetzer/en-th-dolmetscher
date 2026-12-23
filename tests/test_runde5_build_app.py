@@ -15,11 +15,11 @@ HELPER = (ROOT / "tools" / "translate-helper" / "main.swift").read_text(encoding
 
 def test_build_kompiliert_helfer_mit_eigenem_ziel_und_rueckfall():
     assert 'HELPER_MIN_MACOS="26.0"' in BUILD
-    assert re.search(r'if ! swiftc .*-target "arm64-apple-macos\$HELPER_MIN_MACOS" -o "\$TH_IN"', BUILD)
+    assert re.search(r'if ! swiftc .*-target "\$ARCH-apple-macos\$HELPER_MIN_MACOS" -o "\$TH_IN"', BUILD)
     assert "tools/translate-helper/main.swift" in BUILD
     assert 'TH_IN="$NEWAPP/Contents/Helpers/translate-helper"' in BUILD
     # fehlt das SDK, wird übersprungen statt abgebrochen (release.yml baut auf macos-15)
-    block = BUILD.split('if ! swiftc -O -parse-as-library -target "arm64-apple-macos$HELPER_MIN_MACOS"', 1)[1]
+    block = BUILD.split('if ! swiftc -O -parse-as-library -target "$ARCH-apple-macos$HELPER_MIN_MACOS"', 1)[1]
     assert 'rm -f "$TH_IN"' in block.split("fi", 1)[0]
 
 

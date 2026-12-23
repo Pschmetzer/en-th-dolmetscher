@@ -50,7 +50,7 @@ Current version: 1.3 (single source: `version` in `pyproject.toml`). What change
 
 There is no ready-made download yet; you build the app from source. That takes one command.
 
-1. Requirements: a Mac with **Apple Silicon** (M1 or later, no Intel), macOS 14 or newer, the Xcode Command Line Tools (`xcode-select --install`) and [uv](https://docs.astral.sh/uv/) (`brew install uv` or the installer from astral.sh). **Homebrew Python and ffmpeg are not needed.**
+1. Requirements: a Mac with **Apple Silicon** (M1 or later; Intel Macs are possible with `DOLMETSCHER_ARCH=x86_64 ./build.sh`, experimental and slower: CPU only, not yet tried on a real Intel Mac), macOS 14 or newer, the Xcode Command Line Tools (`xcode-select --install`) and [uv](https://docs.astral.sh/uv/) (`brew install uv` or the installer from astral.sh). **Homebrew Python and ffmpeg are not needed.**
 2. Get the code: `git clone https://github.com/Pschmetzer/en-th-dolmetscher.git` (or “Code → Download ZIP” on GitHub) and open the folder in Terminal.
 3. Build and install:
 

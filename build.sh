@@ -6,7 +6,7 @@
 #   --release   Release-Bau: Developer-ID-Signatur mit Hardened Runtime, optional Notarisierung, ZIP + SHA256
 #               in build/. Bricht ab, wenn DOLMETSCHER_SIGN_IDENTITY fehlt (kein Ad-hoc-Fallback) oder pip-audit eine Schwachstelle
 #               im Lock findet bzw. nicht laufen kann (braucht uv und Netz).
-# Die App ist eigenständig (nur Apple Silicon): Sie bringt uv (Contents/Helpers/uv), den Lock
+# Die App ist eigenständig (Apple Silicon; Intel mit DOLMETSCHER_ARCH=x86_64): Sie bringt uv (Contents/Helpers/uv), den Lock
 # (requirements.txt) und setup-env.sh mit und richtet die Python-Umgebung beim ersten Start selbst ein
 # (uv-verwaltetes Python 3.12 + Pakete nach ~/Library/Application Support/Dolmetscher/venv). Audio läuft
 # über PyAV – kein Homebrew, kein ffmpeg. Die Info.plist enthält keine Pfade dieser Maschine.
@@ -71,9 +71,22 @@ YEAR="$(date +%Y)"
 # uv wird mitgeliefert (fest gepinnte Version; Mindest-macOS des Binarys <= LSMinimumSystemVersion).
 UV_VERSION="0.12.7"
 MIN_MACOS="14.0"
-[ "$(uname -m)" = arm64 ] || { echo "Gebaut wird nur auf Apple Silicon (die App ist arm64-only)."; exit 1; }
+# Zielarchitektur: Standard ist die des Rechners; DOLMETSCHER_ARCH=x86_64 baut die App für Intel-Macs (auch auf
+# Apple Silicon: swiftc baut quer). Immer nur eine Architektur, kein Universal-Binary (die Python-Pakete kommen
+# erst bei der Einrichtung auf dem Ziel-Mac).
+ARCH="${DOLMETSCHER_ARCH:-$(uname -m)}"
+case "$ARCH" in
+  arm64|x86_64) ;;
+  *) echo "Architektur '$ARCH' wird nicht unterstützt (arm64 oder x86_64; DOLMETSCHER_ARCH)."; exit 1 ;;
+esac
 UV_BIN="$(command -v uv || true)"
 [ -n "$UV_BIN" ] && UV_BIN="$(realpath "$UV_BIN")"     # Homebrew-Symlink auflösen: das Binary selbst kopieren
+if [ -n "$UV_BIN" ] && command -v lipo >/dev/null 2>&1 && ! lipo -archs "$UV_BIN" 2>/dev/null | tr ' ' '\n' | grep -qx "$ARCH"; then
+  # Querbau: das uv dieses Rechners läuft auf dem Ziel-Mac nicht. Release verlangt ein passendes uv, sonst ohne uv.
+  [ "$RELEASE" = 1 ] && { echo "uv hat keine $ARCH-Variante – ein uv-Binary für $ARCH in den PATH legen."; exit 1; }
+  echo "Hinweis: uv ist nicht für $ARCH gebaut – die App kommt ohne mitgeliefertes uv."
+  UV_BIN=""
+fi
 if [ -z "$UV_BIN" ]; then
   [ "$RELEASE" = 1 ] && { echo "uv fehlt (brew install uv) – ohne uv kann die App ihre Umgebung nicht einrichten."; exit 1; }
   echo "Hinweis: uv fehlt – die App kann ihre Umgebung auf anderen Macs nicht selbst einrichten (brew install uv)."
@@ -140,7 +153,7 @@ fi
 # Nur bei Python 3.12 – sonst richtet die App beim Start eine eigene (uv-verwaltete) Umgebung ein.
 if [ "$OWN_VENV" = 1 ]; then
   if "$PY" -c 'import sys; sys.exit(0 if sys.version_info[:2] == (3, 12) else 1)'; then
-    build-support/make-stamp.sh requirements.txt > "$SUPPORT/venv/.dolmetscher-stamp"
+    build-support/make-stamp.sh requirements.txt "${DOLMETSCHER_STAMP_PYTHON:-3.12}" "$(uname -m)" > "$SUPPORT/venv/.dolmetscher-stamp"
   else
     rm -f "$SUPPORT/venv/.dolmetscher-stamp"
     echo "Hinweis: $PY ist nicht Python 3.12 – die App richtet beim ersten Start ihre Umgebung neu ein."
@@ -181,7 +194,7 @@ NEWAPP="$STAGE/Dolmetscher.app"
 echo "→ Kompiliere (Version $VERSION, Build $BUILD_NO) …"
 mkdir -p "$NEWAPP/Contents/MacOS" "$NEWAPP/Contents/Resources"
 # Release: -D RELEASE_BUILD schaltet Entwickler-Overrides (Python-Pfad per Einstellung) und die Klartext-Schlüsselkopie ab.
-SWIFT_FLAGS=(-O -g -parse-as-library -target "arm64-apple-macos$MIN_MACOS")
+SWIFT_FLAGS=(-O -g -parse-as-library -target "$ARCH-apple-macos$MIN_MACOS")
 [ "$RELEASE" = 1 ] && SWIFT_FLAGS+=(-D RELEASE_BUILD)
 swiftc "${SWIFT_FLAGS[@]}" -o "$NEWAPP/Contents/MacOS/Dolmetscher" app/*.swift
 cp dolmetscher.py llmtext.py retryafter.py sttquality.py numwords.py thaiparticles.py textsplit.py textnorm.py thaitime.py online_speakers.py avhelper.py profiles.py presets.py history_store.py hwprofile.py correction_learning.py \
@@ -191,7 +204,7 @@ cp languages.json "$NEWAPP/Contents/Resources/languages.json"
 # Einrichtung: Lock, Stempel (Lock-Hash + Python + Architektur), Skript, uv.
 cp requirements.txt "$NEWAPP/Contents/Resources/requirements.txt"
 cp build-support/setup-env.sh "$NEWAPP/Contents/Resources/setup-env.sh"
-build-support/make-stamp.sh requirements.txt > "$NEWAPP/Contents/Resources/env-stamp"
+build-support/make-stamp.sh requirements.txt "${DOLMETSCHER_STAMP_PYTHON:-3.12}" "$ARCH" > "$NEWAPP/Contents/Resources/env-stamp"
 if [ -n "$UV_BIN" ]; then
   mkdir -p "$NEWAPP/Contents/Helpers"
   cp "$UV_BIN" "$NEWAPP/Contents/Helpers/uv"
@@ -207,7 +220,7 @@ if [ "${DOLMETSCHER_SKIP_TRANSLATE_HELPER:-0}" = 1 ]; then
 else
   echo "→ Kompiliere translate-helper (macOS $HELPER_MIN_MACOS+) …"
   mkdir -p "$NEWAPP/Contents/Helpers"
-  if ! swiftc -O -parse-as-library -target "arm64-apple-macos$HELPER_MIN_MACOS" -o "$TH_IN" \
+  if ! swiftc -O -parse-as-library -target "$ARCH-apple-macos$HELPER_MIN_MACOS" -o "$TH_IN" \
        tools/translate-helper/main.swift; then
     rm -f "$TH_IN"
     echo "Hinweis: translate-helper ließ sich nicht bauen (SDK für macOS $HELPER_MIN_MACOS nötig) – ohne Offline-Übersetzung."
@@ -249,7 +262,7 @@ cat > "$NEWAPP/Contents/Info.plist" <<PLIST
   <key>CFBundleDevelopmentRegion</key><string>de</string>
   <key>CFBundleLocalizations</key><array><string>de</string><string>en</string><string>th</string></array>
   <key>LSMinimumSystemVersion</key><string>$MIN_MACOS</string>
-  <key>LSArchitecturePriority</key><array><string>arm64</string></array>
+  <key>LSArchitecturePriority</key><array><string>$ARCH</string></array>
   <key>LSRequiresNativeExecution</key><true/>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>NSHumanReadableCopyright</key><string>Copyright © $YEAR Dolmetscher contributors. MIT License.</string>
