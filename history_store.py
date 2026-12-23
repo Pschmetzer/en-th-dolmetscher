@@ -859,11 +859,15 @@ class Recorder:
         if self.on:
             self.last_error = None
             try:
+                fp = hashlib.sha256(passphrase.encode("utf-8")).digest() if passphrase else None
                 if (passphrase and self.store is not None
-                        and (not self.store.encrypted or getattr(self.store, "_passphrase", None) != passphrase)):
+                        and (not self.store.encrypted or getattr(self, "_pw_fp", None) != fp)):
+                    self.flush()                      # wartende Schreibvorgänge zuerst in den alten Store
                     self.store.close()                # Passwort gesetzt/geändert: nie mit altem Schlüssel/Klartext weiterschreiben
                     self.store = None
                 self.store = self.store or (Store(passphrase=passphrase) if passphrase else Store())
+                if passphrase:
+                    self._pw_fp = fp
                 if self.keep_days:
                     self.store.purge(self.keep_days)
             except Exception as e:
