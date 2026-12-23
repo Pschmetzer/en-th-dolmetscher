@@ -24,7 +24,7 @@
 
 - Claude-Übersetzung als Option (bisher nur Mac).
 - Sprachbefehle und Wake-Word jenseits von Englisch.
-- Mehr Widgets und Steuerelemente auf Basis der vorhandenen Schnellsatz-Widgets und Live-Aktivität.
+- Mehr Widgets und Steuerelemente auf Basis der vorhandenen Schnellsatz-Widgets und Live-Aktivität. Status: PR [dc-task:1327381283] – Schnellzugriff-Widget, Steuerelement „Satz sagen“, Knopf „Noch einmal vorlesen“ in der Live-Aktivität. Offen: auf einem iPhone erproben.
 
 ## Browser (Web Lite)
 

@@ -7,6 +7,8 @@ import WidgetKit
 struct DolmetscherWidgets: WidgetBundle {
     var body: some Widget {
         QuickPhrasesWidget()
+        QuickActionsWidget()
+        SayPhraseControl()
         StartControl()
         SwapPairControl()
         SpeakLastControl()

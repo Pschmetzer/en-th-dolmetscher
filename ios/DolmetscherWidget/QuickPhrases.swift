@@ -106,3 +106,65 @@ struct QuickPhrasesFamilyView: View {
     let entry: QuickPhrasesEntry
     var body: some View { QuickPhrasesView(entry: entry, family: family) }
 }
+
+/// Steuerelement „Satz sagen“: ein selbst gewählter Satz des Satzbuchs auf Kontrollzentrum, Sperrbildschirm oder
+/// Aktionstaste.
+struct SayPhraseControlConfig: ControlConfigurationIntent {
+    static let title: LocalizedStringResource = "Say phrase"
+
+    @Parameter(title: "Phrase")
+    var phrase: PhraseEntity?
+}
+
+struct SayPhraseControl: ControlWidget {
+    struct Provider: AppIntentControlValueProvider {
+        func previewValue(configuration: SayPhraseControlConfig) -> PhraseItem { Self.item(configuration) }
+        func currentValue(configuration: SayPhraseControlConfig) async throws -> PhraseItem { Self.item(configuration) }
+
+        /// Ohne Auswahl (oder mit veralteter Kennung) gilt der erste Standardsatz.
+        private static func item(_ config: SayPhraseControlConfig) -> PhraseItem {
+            let ids = config.phrase.map { [$0.id] } ?? []
+            return QuickPhrasesEntry.make(ids: ids, female: false).items.first
+                ?? PhraseItem(id: "", gloss: WidgetTexts.text("w_empty"), thai: "")
+        }
+    }
+
+    var body: some ControlWidgetConfiguration {
+        AppIntentControlConfiguration(kind: "io.github.dolmetscher.phrase", provider: Provider()) { item in
+            ControlWidgetButton(action: SayPhraseIntent(phraseID: item.id)) {
+                Label(item.gloss, systemImage: "text.bubble")
+            }
+        }
+        .displayName(LocalizedStringResource(stringLiteral: WidgetTexts.text("w_say")))
+        .description(LocalizedStringResource(stringLiteral: WidgetTexts.text("w_say_d")))
+    }
+}
+
+/// Widget „Schnellzugriff“: die Aktionen der Steuerelemente als Knöpfe auf dem Home-Bildschirm.
+struct QuickActionsWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "QuickActions", provider: QuickActionsProvider()) { _ in
+            QuickActionsFamilyView()
+                .containerBackground(.fill.tertiary, for: .widget)
+        }
+        .configurationDisplayName(WidgetTexts.text("w_actions"))
+        .description(WidgetTexts.text("w_actions_d"))
+        .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}
+
+struct QuickActionsEntry: TimelineEntry { var date = Date() }
+
+/// Die Knöpfe ändern sich nie: ein einziger Eintrag genügt.
+struct QuickActionsProvider: TimelineProvider {
+    func placeholder(in context: Context) -> QuickActionsEntry { QuickActionsEntry() }
+    func getSnapshot(in context: Context, completion: @escaping (QuickActionsEntry) -> Void) { completion(QuickActionsEntry()) }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<QuickActionsEntry>) -> Void) {
+        completion(Timeline(entries: [QuickActionsEntry()], policy: .never))
+    }
+}
+
+struct QuickActionsFamilyView: View {
+    @Environment(\.widgetFamily) private var family
+    var body: some View { QuickActionsView(family: family) }
+}
