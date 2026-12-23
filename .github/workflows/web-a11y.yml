@@ -61,8 +61,8 @@ jobs:
           cd tests/web-e2e && node flow.mjs
 
   webkit:
-    # Same two checks in WebKit (the engine of Safari on iPhone). Not blocking until it has run green a few times:
-    # Playwright's WebKit is close to Safari, but not identical.
+    # Same two checks in WebKit (the engine of Safari on iPhone), emulating an iPhone (touch, mobile viewport, user
+    # agent). Not blocking until it has run green a few times: Playwright's WebKit is close to Safari, but not identical.
     runs-on: ubuntu-latest
     timeout-minutes: 20
     continue-on-error: true
@@ -78,6 +78,7 @@ jobs:
       - name: Scan every tab and run the phrasebook flow in WebKit
         env:
           BROWSER: webkit
+          DEVICE: iPhone 15
         run: |
           python3 -m http.server 8000 &
           sleep 2
