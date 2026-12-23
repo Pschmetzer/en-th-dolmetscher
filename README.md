@@ -33,11 +33,11 @@ Current version: 1.3 (single source: `version` in `pyproject.toml`). What change
 | Translation on the device, without internet | ✓ (Apple, macOS 26.4+, as fallback) | ✓ (Apple, default) | – |
 | Claude translation (optional, paid) | ✓ | – | – |
 | Back-translation to check the meaning | ✓ (online, optional) | ✓ (on the device) | – |
-| Conversation mode (split screen, partner half turned around) | – | ✓ | – |
+| Conversation mode (split screen, partner half turned around) | ✓ | ✓ | ✓ |
 | Partner view with large type | ✓ | ✓ | ✓ |
-| Answer cards (yes / no / don't know / number) | – | ✓ | ✓ (yes / no) |
+| Answer cards (yes / no / don't know / number) | ✓ | ✓ | ✓ |
 | Phrasebook with 251 scenario packs, cultural notes, important sentences first | ✓ | ✓ | ✓ (also offline) |
-| Learning mode (flashcards) | – | ✓ | ✓ |
+| Learning mode (flashcards) | ✓ | ✓ | ✓ |
 | Voice commands (“Translator, …”) | ✓ | ✓ | ✓ (subset) |
 | Push-to-talk | ✓ | ✓ | ✓ |
 | Emergency screen and emergency card | – | ✓ | – |

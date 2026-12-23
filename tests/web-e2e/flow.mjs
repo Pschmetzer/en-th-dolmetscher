@@ -9,8 +9,11 @@ if (!engine) throw new Error('BROWSER muss chromium, webkit oder firefox sein');
 
 const base = process.env.WEB_URL || 'http://localhost:8000/';
 const THAI = /[฀-๿]/;
+// DEVICE="iPhone 15" (a name from playwright.devices): run the flow as an iPhone
+const device = process.env.DEVICE ? pw.devices[process.env.DEVICE] : { viewport: { width: 390, height: 844 } };
+if (!device) throw new Error('DEVICE unbekannt: ' + process.env.DEVICE);
 const browser = await engine.launch();
-const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'allow' });
+const context = await browser.newContext({ ...device, serviceWorkers: 'allow' });
 const page = await context.newPage();
 const errors = [];
 page.on('pageerror', e => errors.push(String(e)));

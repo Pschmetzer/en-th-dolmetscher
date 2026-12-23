@@ -17,7 +17,7 @@
 - ~~**Mehr als zwei Sprecher** ohne Profil~~ [x] erledigt (Status: PR, [dc-task:0538921970]): Gruppenmodus (`group_speakers`, `online_speakers.py`) ist an die Engine angebunden; `utt.speaker` trägt „Sprecher N“ und `utt.group_speaker` die Nummer, die App zeigt sie im Verlauf (`GroupSpeakerLogic.swift`). Siehe `docs/PROTOKOLL.md`.
 - **Verlauf und Stimmprofile verschlüsselt ablegen**: Status: PR [dc-task:0369976335]. Der Verlauf liegt mit Passwort feldweise verschlüsselt in `history-enc.sqlite` (kein SQLCipher nötig), Exportdateien ebenfalls (`history_store.encrypt_bytes`); die Profildateien werden jetzt mit demselben Passwort verschlüsselt geschrieben (`profiles.set_password`, alte Klartext-Dateien bleiben lesbar und werden beim nächsten Speichern umgestellt). Offen: Mac-App übergibt das Passwort noch nicht an Profil-Aufrufe ohne `--history`, und `.bak`-Sicherungen alter Klartext-Profile bleiben bis zum Löschen unverschlüsselt.
 - Wake-Word und Sprachbefehle auch ohne Englisch im Paar (bisher nur mit Englisch).
-- Konversationsmodus, Antwortkarten und Lernmodus wie auf dem iPhone (in der Funktionstabelle des README mit „–“ markiert).
+- ~~Konversationsmodus, Antwortkarten und Lernmodus wie auf dem iPhone.~~ Status: PR [dc-task:2744422220] – Gesprächsfenster (⇧⌘D) und Karteikarten im Lern-Fenster. Offen: in der laufenden Mac-App erproben.
 - Intel-Macs: Die App ist bisher nur für Apple Silicon gebaut.
 
 ## iPhone und iPad
@@ -29,9 +29,9 @@
 ## Browser (Web Lite)
 
 - Automatische Erkennung des Sprechers (bisher tippt man die Seite an).
-- Konversationsmodus wie auf dem iPhone. Schon da: Notrufnummern (`tel:`) für über 40 Themen, Allergie- und Notfallkarte, Ja/Nein und weitere Kurzantworten (bei Thai im Paar).
+- Konversationsmodus wie auf dem iPhone. Status: PR [dc-task:0337641917] – Mikrofon je Hälfte und Antwortkarten; offen: Erprobung in Safari auf dem iPhone. Vorher da: Notrufnummern (`tel:`) für über 40 Themen, Allergie- und Notfallkarte, Ja/Nein und weitere Kurzantworten (bei Thai im Paar).
 - Aussprachehilfe (Umschrift): die Pakete haben noch keine geprüfte Umschrift; eine maschinelle wäre bei Thai oft falsch.
-- Browser-Test mit Playwright und axe in der CI (läuft bei Änderungen an der Seite; fehlt noch für Safari/WebKit auf dem iPhone).
+- Browser-Test mit Playwright und axe in der CI (läuft bei Änderungen an der Seite). Status: PR [dc-task:4013541121] – WebKit-Job emuliert ein iPhone (`DEVICE`). Offen: der Job muss in der CI laufen; echtes Safari auf dem iPhone.
 - Smoke-Test der veröffentlichten Seite: läuft seit Runde 23 (`tools/pages_smoke.py`, seit Runde 24 auch mit Abgleich der Paketliste im Service Worker). Status: PR [dc-task:3379092453] – `_headers` (CSP als Header plus `frame-ancestors`, für Netlify/Cloudflare Pages; GitHub Pages kann keine Header setzen), `pages_smoke.py --require-header` prüft den Header, und die Browser-Tests laufen mit `BROWSER=webkit` als eigener, nicht blockierender Job. Offen: Der WebKit-Job lief noch nicht in der CI; ein Host, der `_headers` liest, und echtes Safari auf dem iPhone.
 
 ## Phrasenpakete

@@ -2,6 +2,6 @@
 # kann keine eigenen Header setzen; dort gilt weiter das Meta-Tag in index.html. Die Richtlinie muss dieselbe sein wie
 # im Meta-Tag (plus frame-ancestors, das nur als Header wirkt); tests/test_csp_header.py prüft das.
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-inline' 'sha256-6r67iXqZ2ws9gVEJUHivjjwUuQeY0cYXOmEQ8W1zhco='; style-src 'unsafe-inline'; connect-src 'self' https://translate.googleapis.com https://api.mymemory.translated.net; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; script-src-attr 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-inline' 'sha256-fFX8Z1RdAzb+Wg3f4XY0PuzDtWCZZeNDGL0YT+vNqhk='; style-src 'unsafe-inline'; connect-src 'self' https://translate.googleapis.com https://api.mymemory.translated.net; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; script-src-attr 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer

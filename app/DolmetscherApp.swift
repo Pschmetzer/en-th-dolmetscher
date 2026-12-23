@@ -74,6 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MainActor.assumeIsolated {
             HotKeys.shared.uninstall()
             EnvSetupModel.shared.terminateSetup()   // halbe Einrichtung abbrechen und aufräumen lassen
+            EngineModel.shared.restoreConversationDirection()   // ⌘Q bei offenem Gesprächsmodus
             EngineModel.shared.shutdown()
         }
     }
@@ -199,6 +200,8 @@ struct AppCommands: Commands {
             Divider()
             Button(L.t("partner_view")) { openWindow(id: "partner") }
                 .keyboardShortcut("p", modifiers: [.command, .shift])
+            Button(R24T.t("convo_title")) { openWindow(id: "convo") }
+                .keyboardShortcut("d", modifiers: [.command, .shift])
             Button(L.t("mini_title") + " (⌥⌘M)") { openWindow(id: "mini") }
                 .keyboardShortcut("m", modifiers: [.option, .command])
             Button(L.t("caption_title")) { openWindow(id: "caption") }   // Nr. 52
@@ -331,6 +334,7 @@ struct MenuBarContent: View {
             NotificationCenter.default.post(name: .showGlossaryAdd, object: nil)
         }
         Button(L.t("partner_view")) { openWindow(id: "partner"); NSApp.activate(ignoringOtherApps: true) }
+        Button(R24T.t("convo_title")) { openWindow(id: "convo"); NSApp.activate(ignoringOtherApps: true) }
         Button(L.t("mini_title")) { openWindow(id: "mini"); NSApp.activate(ignoringOtherApps: true) }
         Button(L.t("caption_title")) { openWindow(id: "caption"); NSApp.activate(ignoringOtherApps: true) }
         Button(L.t("phrasebook_title")) { openWindow(id: "phrasebook"); NSApp.activate(ignoringOtherApps: true) }
@@ -390,6 +394,11 @@ struct DolmetscherApp: App {
             PartnerView().environmentObject(model)
         }
         .defaultSize(width: 1000, height: 640)
+
+        Window(R24T.t("convo_title"), id: "convo") {
+            ConversationModeView().environmentObject(model)
+        }
+        .defaultSize(width: 720, height: 820)
 
         Window(L.t("hist_title"), id: "history") {
             HistoryView().environmentObject(model)

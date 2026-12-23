@@ -23,6 +23,7 @@ enum ShortcutCatalog {
         .init(keys: "⌘F", labelKey: "find", group: "view"),
         .init(keys: "⌘+ ⌘- ⌘0", labelKey: "font_bigger", group: "view"),
         .init(keys: "⇧⌘P", labelKey: "partner_view", group: "window"),
+        .init(keys: "⇧⌘D", labelKey: "convo_title", group: "window"),
         .init(keys: "⌥⌘M", labelKey: "mini_title", group: "window"),
         .init(keys: "⇧⌘N", labelKey: "numbers_title", group: "window"),
         .init(keys: "⇧⌘U", labelKey: "summary_title", group: "window"),

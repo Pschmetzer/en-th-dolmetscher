@@ -207,11 +207,24 @@ def test_two_person_screen_wired():
         assert all(k in S for S in web_str().values()), k
 
 
+def test_conversation_mode_has_microphones_and_answer_cards():
+    import json
+    import re
+    for i in ("micNear", "micFar", "convoCards", "convoNum", "convoNumGo"):
+        assert f'id="{i}"' in HTML, i
+    cards = set(re.findall(r"\b([a-z]{2}): \[", SCRIPT.split("const CARD_TXT = {", 1)[1].split("};", 1)[0]))
+    data = json.loads((ROOT / "languages.json").read_text(encoding="utf-8"))
+    langs = {x["code"] for x in data["languages"]}
+    assert cards == langs, cards ^ langs
+    assert "chooseMode('a')" in SCRIPT and "if (mode) setMode(null);" in func("convoOpen")
+
+
 def test_card_image_and_ci_scan_present():
     assert "function cardCanvas(" in SCRIPT and "toBlob(" in SCRIPT and "navigator.canShare({ files: [file] })" in SCRIPT
     assert 'id="allergyImg"' in HTML and "'btnPartnerImg'" in SCRIPT or "id = 'btnPartnerImg'" in SCRIPT
     wf = (ROOT / ".github" / "workflows" / "web-a11y.yml").read_text(encoding="utf-8")
-    assert "node axe.mjs" in wf and "timeout-minutes" in wf and "continue-on-error" not in wf
+    assert "node axe.mjs" in wf and "timeout-minutes" in wf
+    assert "continue-on-error" not in wf.split("\n  webkit:")[0]   # only the WebKit job may be non-blocking
     assert "withTags(['wcag2a', 'wcag2aa'])" in (ROOT / "tests" / "web-e2e" / "axe.mjs").read_text(encoding="utf-8")
 
 

@@ -213,7 +213,7 @@ final class R25Tests: XCTestCase {
     func testWindowCatalog() {
         XCTAssertFalse(WindowCatalog.hasDuplicates)
         XCTAssertTrue(WindowCatalog.ids.contains("main"))
-        XCTAssertEqual(WindowCatalog.ids.count, 12)
+        XCTAssertEqual(WindowCatalog.ids.count, 13)
     }
 
     @MainActor

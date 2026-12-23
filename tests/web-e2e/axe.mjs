@@ -8,10 +8,13 @@ if (!engine) throw new Error('BROWSER muss chromium, webkit oder firefox sein');
 import AxeBuilder from '@axe-core/playwright';
 
 const base = process.env.WEB_URL || 'http://localhost:8000/';
+// DEVICE="iPhone 15" (a name from playwright.devices): touch, mobile viewport, pixel ratio and iPhone user agent
+const device = process.env.DEVICE ? pw.devices[process.env.DEVICE] : { viewport: { width: 390, height: 844 } };
+if (!device) throw new Error('DEVICE unbekannt: ' + process.env.DEVICE);
 const browser = await engine.launch();
 let failed = false;
 for (const scheme of ['light', 'dark']) {
-  const page = await (await browser.newContext({ colorScheme: scheme, viewport: { width: 390, height: 844 } })).newPage();
+  const page = await (await browser.newContext({ ...device, colorScheme: scheme })).newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   await page.goto(base);
