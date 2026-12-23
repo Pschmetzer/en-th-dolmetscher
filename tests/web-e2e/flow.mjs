@@ -1,11 +1,15 @@
 // End-to-end flow of the web page in Chromium: open a phrase pack, show a card, search, then work offline after the
 // service worker has installed. Start a static server first: python3 -m http.server 8000 (from the repository root).
 // Exit code 1 on any failed step or script error. Run by .github/workflows/web-a11y.yml (job e2e).
-import { chromium } from 'playwright';
+import * as pw from 'playwright';
+
+// BROWSER=chromium (Standard) | webkit | firefox
+const engine = pw[process.env.BROWSER || 'chromium'];
+if (!engine) throw new Error('BROWSER muss chromium, webkit oder firefox sein');
 
 const base = process.env.WEB_URL || 'http://localhost:8000/';
 const THAI = /[฀-๿]/;
-const browser = await chromium.launch();
+const browser = await engine.launch();
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'allow' });
 const page = await context.newPage();
 const errors = [];

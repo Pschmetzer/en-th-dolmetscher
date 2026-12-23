@@ -59,3 +59,26 @@ jobs:
           python3 -m http.server 8000 &
           sleep 2
           cd tests/web-e2e && node flow.mjs
+
+  webkit:
+    # Same two checks in WebKit (the engine of Safari on iPhone). Not blocking until it has run green a few times:
+    # Playwright's WebKit is close to Safari, but not identical.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Playwright and axe-core
+        working-directory: tests/web-e2e
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps webkit
+      - name: Scan every tab and run the phrasebook flow in WebKit
+        env:
+          BROWSER: webkit
+        run: |
+          python3 -m http.server 8000 &
+          sleep 2
+          cd tests/web-e2e && node axe.mjs && node flow.mjs

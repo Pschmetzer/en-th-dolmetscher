@@ -32,7 +32,7 @@
 - Konversationsmodus wie auf dem iPhone. Schon da: Notrufnummern (`tel:`) für über 40 Themen, Allergie- und Notfallkarte, Ja/Nein und weitere Kurzantworten (bei Thai im Paar).
 - Aussprachehilfe (Umschrift): die Pakete haben noch keine geprüfte Umschrift; eine maschinelle wäre bei Thai oft falsch.
 - Browser-Test mit Playwright und axe in der CI (läuft bei Änderungen an der Seite; fehlt noch für Safari/WebKit auf dem iPhone).
-- Smoke-Test der veröffentlichten Seite: läuft seit Runde 23 (`tools/pages_smoke.py`, seit Runde 24 auch mit Abgleich der Paketliste im Service Worker). Offen: HTTP-Header (CSP als Header statt Meta-Tag) und Safari/WebKit.
+- Smoke-Test der veröffentlichten Seite: läuft seit Runde 23 (`tools/pages_smoke.py`, seit Runde 24 auch mit Abgleich der Paketliste im Service Worker). Status: PR [dc-task:3379092453] – `_headers` (CSP als Header plus `frame-ancestors`, für Netlify/Cloudflare Pages; GitHub Pages kann keine Header setzen), `pages_smoke.py --require-header` prüft den Header, und die Browser-Tests laufen mit `BROWSER=webkit` als eigener, nicht blockierender Job. Offen: Der WebKit-Job lief noch nicht in der CI; ein Host, der `_headers` liest, und echtes Safari auf dem iPhone.
 
 ## Phrasenpakete
 
