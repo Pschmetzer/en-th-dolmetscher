@@ -90,7 +90,7 @@ The certificate only works on your Mac and is not a Developer ID: it does not ma
 
 The bundle is self-contained (Apple Silicon only): `Contents/Helpers/uv` (the pinned `UV_VERSION` from `build.sh`; its minimum macOS is checked against `LSMinimumSystemVersion`) is signed first with the hardened runtime, then the app; `codesign --verify --deep --strict` checks both. Entitlements: only `com.apple.security.device.audio-input` – without it the microphone delivers silence under the hardened runtime. Python runs as a separate process with its own signature, so `disable-library-validation` is not needed (the app process loads no Python libraries). `PYTHONPYCACHEPREFIX` keeps `.pyc` files out of the bundle. Test a release build on a Mac without Homebrew/Python: the setup screen must appear, set up the environment and download the models (setup log: `~/Library/Application Support/Dolmetscher/setup.log`).
 
-The `Release` workflow in GitHub Actions checks tag, version and changelog, builds an unsigned ZIP with a SHA256 file as a workflow artifact and creates a **draft** GitHub release with the changelog section as notes (publishing stays a manual click); it has no signing secrets. Details: [docs/RELEASE.md](docs/RELEASE.md).
+The `Release` workflow in GitHub Actions checks tag, version and changelog, builds an unsigned ZIP with a SHA256 file as a workflow artifact and creates a **draft** GitHub release with the changelog section as notes (publishing stays a manual click); it has no signing secrets. `python3 tools/release_signed.py` then builds signed and notarised files on your Mac and attaches them to that draft; a weekly workflow opens an issue when a release is due. Details: [docs/RELEASE.md](docs/RELEASE.md).
 
 ### Release checklist
 

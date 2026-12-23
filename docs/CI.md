@@ -25,6 +25,7 @@ Alle Workflows liegen in `.github/workflows/`. Regeln für alle (geprüft von `t
 | `codeql.yml` | PR, Push, montags | ja | Statische Analyse (Python, JavaScript, Workflows) |
 | `bench.yml` | nur von Hand | – | Benchmark (lädt Modelle; läuft nie im normalen CI) |
 | `release.yml` | Tag `v*` | – | ZIP bauen, Release-Entwurf mit Notes aus dem Changelog ([RELEASE.md](RELEASE.md)) |
+| `release-due.yml` | montags, von Hand | – | Legt ein Issue an, wenn ein Mac-Release fällig ist ([RELEASE.md](RELEASE.md)) |
 
 ## Lokal nachstellen
 
