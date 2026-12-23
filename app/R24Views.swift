@@ -210,6 +210,7 @@ struct SummaryView: View {
 
 struct LearnView: View {
     @EnvironmentObject var m: EngineModel
+    @AppStorage("learnTab") private var tab = 0
     @AppStorage(R24Prefs.ankiFront) private var ankiFront = ""
     @State private var selected: UUID?
     @State private var clozeIndex: Int?
@@ -219,6 +220,20 @@ struct LearnView: View {
     private var current: Utterance? { sentences.first { $0.id == selected } ?? sentences.first }
 
     var body: some View {
+        VStack(spacing: 10) {
+            Picker(R24T.t("learn_title"), selection: $tab) {
+                Text(CvT.t("tab_cards")).tag(0)
+                Text(CvT.t("tab_sentences")).tag(1)
+            }
+            .pickerStyle(.segmented).labelsHidden()
+            if tab == 0 { FlashcardsView() } else { practice }
+        }
+        .padding(16)
+        .frame(minWidth: 460, minHeight: 420)
+        .background(WindowAccessor { R24Window.prepare($0, name: "Learn") })
+    }
+
+    private var practice: some View {
         VStack(alignment: .leading, spacing: 10) {
             if sentences.isEmpty {
                 Text(R24T.t("learn_empty")).foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -243,9 +258,6 @@ struct LearnView: View {
                 Button(R24T.t("learn_anki")) { saveAnki() }.disabled(cards.isEmpty)
             }
         }
-        .padding(16)
-        .frame(minWidth: 460, minHeight: 420)
-        .background(WindowAccessor { R24Window.prepare($0, name: "Learn") })
         .onChange(of: current?.id) { _, _ in clozeIndex = nil; revealed = false }   // neuer Satz: Lücke und Antwort zurücksetzen (Review R26)
     }
 

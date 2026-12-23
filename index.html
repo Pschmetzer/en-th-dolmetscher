@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'sha256-6r67iXqZ2ws9gVEJUHivjjwUuQeY0cYXOmEQ8W1zhco='; style-src 'unsafe-inline'; connect-src 'self' https://translate.googleapis.com https://api.mymemory.translated.net; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; script-src-attr 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'sha256-fFX8Z1RdAzb+Wg3f4XY0PuzDtWCZZeNDGL0YT+vNqhk='; style-src 'unsafe-inline'; connect-src 'self' https://translate.googleapis.com https://api.mymemory.translated.net; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; script-src-attr 'none'; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#1d4ed8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
@@ -124,6 +124,13 @@
   #convo .half { flex:1; min-height:0; display:flex; flex-direction:column; gap:8px; padding:10px 12px; }
   #convo .far { transform:rotate(180deg); border-bottom:3px solid var(--line); }
   #convo .out { flex:1; min-height:0; overflow:auto; display:flex; align-items:center; justify-content:center; text-align:center; font-size:clamp(22px,6vw,52px); font-weight:700; overflow-wrap:anywhere; white-space:pre-line; }
+  #convo .half { overflow-y:auto; }
+  #convo .out { min-height:2.6em; }
+  #convo .row { flex-wrap:wrap; }
+  #convo button { min-height:44px; min-width:44px; }
+  #convo .mic.active { background:var(--fg); color:var(--bg); }
+  #convo .cards button { font-size:18px; font-weight:700; }
+  #convo .num { display:flex; gap:6px; } #convo .num[hidden] { display:none; } #convo .num label { flex:1; min-width:0; display:flex; } #convo .num input { flex:1; min-width:0; font:inherit; font-size:18px; }
   #convo .cin { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--mut); } #convo textarea { width:100%; font:inherit; font-size:18px; }
   .note:empty { display:none; }
   #learnDue + span { margin-left:.25em; }   /* Abstand vor "fällig)" (Leerzeichen am Spananfang gehen in Flex-Zeilen verloren) */
@@ -314,7 +321,7 @@
   <label><input type="checkbox" id="duplex"> <span data-i18n="duplex">Kopfhörer: beim Vorlesen weiter zuhören (Unterbrechen)</span></label>
   <label><input type="checkbox" id="keysOn" checked> <span data-i18n="keysOn">Einzeltasten-Kürzel (E, T, P, Leertaste)</span></label>
   <button class="small" id="btnStop" type="button" disabled data-i18n-html="stop">⏹ Stopp <kbd>Leertaste</kbd></button>
-  <button class="small" id="btnConvo" type="button" data-i18n="convoBtn">Zwei Personen (Tippen)</button>
+  <button class="small" id="btnConvo" type="button" data-i18n="convoBtn">Gesprächsmodus (zwei Personen)</button>
   <button class="small" id="btnPartner" type="button" data-i18n-html="partnerView">Partneransicht <kbd>P</kbd></button>
 </div>
 <details data-tab="speak" class="box" id="voiceBox">
@@ -589,15 +596,17 @@
 <div id="convo" role="dialog" aria-modal="true" aria-labelledby="convoTitle" aria-hidden="true">
   <section class="half far" id="convoFar" aria-label="">
     <div class="out" id="outFar" role="status" aria-live="polite"></div>
-    <label class="cin"><span id="hintFar"></span><textarea id="inFar" rows="2" maxlength="500" enterkeyhint="send" dir="auto"></textarea></label>
-    <div class="row"><button class="small" id="goFar" type="button" data-aria="convoSend">▶</button><button class="small" id="spFar" type="button">🔊</button></div>
+    <div class="row cards" id="convoCards" role="group"></div>
+    <div class="num" id="convoNumRow" hidden><label><input type="text" id="convoNum" inputmode="decimal" maxlength="15" autocomplete="off"><span class="sr-only" data-i18n="convoNumber">Zahl eingeben</span></label><button class="small" id="convoNumGo" type="button" data-aria="convoSend">▶</button></div>
+    <label class="cin"><span id="hintFar"></span><textarea id="inFar" rows="1" maxlength="500" enterkeyhint="send" dir="auto"></textarea></label>
+    <div class="row"><button class="small mic" id="micFar" type="button" aria-pressed="false">🎙</button><button class="small" id="goFar" type="button" data-aria="convoSend">▶</button><button class="small" id="spFar" type="button">🔊</button></div>
   </section>
   <section class="half near" id="convoNear">
     <div class="out" id="outNear" role="status" aria-live="polite"></div>
-    <label class="cin"><span id="hintNear"></span><textarea id="inNear" rows="2" maxlength="500" enterkeyhint="send" dir="auto"></textarea></label>
-    <div class="row"><button class="small" id="goNear" type="button" data-aria="convoSend">▶</button><button class="small" id="spNear" type="button">🔊</button><button class="small" id="convoClose" type="button" data-i18n="convoClose">Schließen</button></div>
+    <label class="cin"><span id="hintNear"></span><textarea id="inNear" rows="1" maxlength="500" enterkeyhint="send" dir="auto"></textarea></label>
+    <div class="row"><button class="small mic" id="micNear" type="button" aria-pressed="false">🎙</button><button class="small" id="goNear" type="button" data-aria="convoSend">▶</button><button class="small" id="spNear" type="button">🔊</button><button class="small" id="convoClose" type="button" data-i18n="convoClose">Schließen</button></div>
   </section>
-  <span id="convoTitle" class="sr-only" data-i18n="convoBtn">Zwei Personen (Tippen)</span>
+  <span id="convoTitle" class="sr-only" data-i18n="convoBtn">Gesprächsmodus (zwei Personen)</span>
 </div>
 <div id="partner" role="dialog" aria-modal="true" aria-labelledby="partnerTitle" aria-hidden="true">
   <div class="bar"><span id="partnerTitle">ไทย</span>
@@ -937,7 +946,8 @@ const STR = {
   "tabLearn": "Lernen",
   "tabsLbl": "Bereiche",
   "notesSum": "Hinweise: Lite-Version und Datenschutz",
-  "convoBtn": "Zwei Personen (Tippen)",
+  "convoBtn": "Gesprächsmodus (zwei Personen)",
+  "convoNumber": "Zahl eingeben",
   "convoClose": "Schließen",
   "convoSend": "Senden und übersetzen",
   "convoHint": "Gegenüber tippt hier",
@@ -1489,11 +1499,13 @@ function startRec() {
       else interim += x[0].transcript;
     }
     live.textContent = interim || '…';
+    if (convoIsOn() && interim && mode) { const o = $(mode === 'a' ? 'outNear' : 'outFar'); o.textContent = interim; o.lang = MODES[mode].src; }   // Mitlesen auf der eigenen Seite
   };
   r.onstart = () => clearWarn(warnMsgs.filter(m => warnKinds.get(m) === 'rec'));   // Mikrofon läuft: alte Warnungen weg
   r.onerror = ev => {
     if (HARD_ERR[ev.error]) {
       showWarn(t(HARD_ERR[ev.error]) + (ev.error === 'language-not-supported' && $('localRec').checked ? t('errLocalHint') : '') + errBtns(), 'rec');
+      if (convoIsOn()) convoError(t(HARD_ERR[ev.error]));
       setMode(null); return;
     }
     if (ev.error === 'no-speech' || ev.error === 'aborted') return;   // Stille ist normal
@@ -1516,6 +1528,7 @@ function scheduleRestart() {
   if (!mode || (speaking && !duplex()) || restartTimer) return;
   if (errCount >= MAX_SOFT_ERR) {
     showWarn(t('noAnswer') + errBtns(), 'rec');
+    if (convoIsOn()) convoError(t('noAnswer'));
     setMode(null); return;
   }
   const n = Math.max(errCount, quickEnds);
@@ -1543,6 +1556,7 @@ function setMode(m) {
   live.textContent = '…';
   document.title = titleFor(mode, BASE_TITLE, t('titleListen'));
   $('btnStop').disabled = !mode;
+  if (convoIsOn()) convoMics();
   updateWakeLock();
   if (mode) startRec(); else setStatus($('ptt').checked ? t('statusReadyPtt') : t('statusStopped'), true);
 }
@@ -1618,12 +1632,13 @@ function handleFinal(text, conf) {
   const real = textLang(text, MODES[cur].src, pair.a, pair.b), swapped = real !== MODES[cur].src;
   if (swapped) cur = cur === 'a' ? 'b' : 'a';
   const m = MODES[cur];
-  if (!m.dir.checked) { addEntry(cur, text, '', false, m.src); return; }  // direction off: text only, no translation, no speech
+  if (!m.dir.checked && !convoIsOn()) { addEntry(cur, text, '', false, m.src); return; }  // direction off: text only, no translation, no speech
   const tr = addEntry(cur, text, '…', false, m.src, m.dst);
   const o = tr.previousElementSibling;
   if (conf > 0 && conf < 0.5) badge(o, t('lowConf'));
   if (swapped) badge(o, t('heardAs', { l: lname(m.src) }));
-  deliver(tr, text, m, $('autoswitch').checked ? (mode === 'a' ? 'b' : 'a') : mode);
+  if (convoIsOn()) convoShow(text, m.src);
+  deliver(tr, text, m, $('autoswitch').checked && !convoIsOn() ? (mode === 'a' ? 'b' : 'a') : mode);   // Gesprächsmodus: jede Seite tippt selbst auf ihr Mikrofon
 }
 
 function deliver(el, text, m, next) {   // el = Übersetzungszeile; t() bleibt die Übersetzungsfunktion
@@ -1637,6 +1652,7 @@ function deliver(el, text, m, next) {   // el = Übersetzungszeile; t() bleibt d
     if (res.via === 'mymemory') badge(el, t('viaFallback'));
     if (res.same) badge(el, t('notTranslated'));
     lastOut = { text: out, lang: m.tts };
+    if (convoIsOn()) convoShow(out, m.dst);
     if (m.dst === pair.b) { setPartnerText(out, m.dst); }   // Partneransicht zeigt nur die Sprache des Partners
     announce(out, m.dst);
     let item = null;   // Lernkarten zuletzt: ein Fehler dort darf Anzeige und Vorlesen nie verhindern
@@ -1649,6 +1665,7 @@ function deliver(el, text, m, next) {   // el = Übersetzungszeile; t() bleibt d
     if (el._job !== my) return null;
     el.textContent = navigator.onLine === false ? t('offlineFail') : t('translateFail');
     el.classList.add('err'); el.removeAttribute('lang');
+    if (convoIsOn()) convoShow(el.textContent, m.dst);
     if (e && e.detail) badge(el, e.detail);   // Anbieter und Grund (z. B. http 429): zum Kopieren für Fehlerberichte
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'small retry'; b.textContent = t('retry');
@@ -2825,12 +2842,59 @@ function convoOpen(on) {
     convoOpener = document.activeElement;
     $('hintNear').textContent = t('convoYou') + ' · ' + lname(pair.a); $('hintFar').textContent = t('convoHint') + ' · ' + LANGS[pair.b].native;
     $('inNear').lang = pair.a; $('inFar').lang = pair.b; $('outNear').textContent = ''; $('outFar').textContent = '';
+    convoBuild();
   }
+  if (mode) setMode(null);   // Mikrofon nie ungefragt mitnehmen: beim Öffnen und Schliessen aus
   el.classList.toggle('on', on); el.setAttribute('aria-hidden', on ? 'false' : 'true'); $('main').inert = on;
   if (on) { try { history.pushState({ convo: 1 }, ''); } catch {} } else { try { if (history.state && history.state.convo) history.back(); } catch {} }   // Zurück-Taste schliesst den Bildschirm
   if (on) $('inNear').focus(); else if (convoOpener && convoOpener.focus) convoOpener.focus();
 }
 let convoOpener = null;
+// Antwortkarten für das Gegenüber: [weiß nicht, Zahl] je Sprache (Ja/Nein stehen in LANGS); gleiche Texte wie ios/Dolmetscher/PartnerPhrases.swift
+const CARD_TXT = {
+  en: ["I don't know", 'Number'], th: ['ไม่ทราบ', 'ตัวเลข'], de: ['Weiß nicht', 'Zahl'], es: ['No lo sé', 'Número'], fr: ['Je ne sais pas', 'Nombre'],
+  it: ['Non lo so', 'Numero'], pt: ['Não sei', 'Número'], nl: ['Weet ik niet', 'Getal'], ru: ['Не знаю', 'Число'], zh: ['不知道', '数字'],
+  ja: ['わかりません', '数字'], ko: ['모르겠어요', '숫자'], vi: ['Tôi không biết', 'Số'], id: ['Saya tidak tahu', 'Angka'], ar: ['لا أعرف', 'رقم'],
+  hi: ['मुझे नहीं पता', 'संख्या'], tr: ['Bilmiyorum', 'Sayı'], pl: ['Nie wiem', 'Liczba'], uk: ['Не знаю', 'Число'], lo: ['ບໍ່ຮູ້', 'ຕົວເລກ'],
+};
+function convoIsOn() { return $('convo').classList.contains('on'); }   // Funktionsdeklaration: setMode ruft sie auch vor dieser Zeile
+function convoShow(text, lang) { const o = $(lang === pair.b ? 'outFar' : 'outNear'); o.textContent = text; o.lang = lang; }
+function convoMics() {
+  for (const [id, k] of [['micNear', 'a'], ['micFar', 'b']]) {
+    const b = $(id), on = mode === k, l = k === 'a' ? pair.a : pair.b;
+    b.hidden = !SR; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on));
+    b.textContent = (on ? '⏹ ' : '🎙 ') + LANGS[l].native; b.lang = l;
+  }
+}
+// Karte angetippt: feste Sätze, ohne Netz; die Antwort erscheint in meiner Hälfte in meiner Sprache und wird vorgelesen
+function convoAnswer(mine, theirs) {
+  convoShow(mine, pair.a); convoShow(theirs, pair.b);
+  addEntry('b', theirs, mine, false, pair.b, pair.a);
+  if ($('speak').checked) sayNow(mine, pair.a);
+}
+function convoError(html) {   // Warnungen liegen hinter dem Vollbild: Text (ohne Markup) in die Hälfte, die gerade sprach
+  const o = $(mode === 'b' ? 'outFar' : 'outNear');
+  o.textContent = new DOMParser().parseFromString(html, 'text/html').body.textContent; o.lang = UI;
+}
+function convoBuild() {
+  const box = $('convoCards'); box.textContent = ''; box.lang = pair.b; box.setAttribute('aria-label', LANGS[pair.b].native);
+  const card = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'small'; b.textContent = label; b.onclick = fn; box.appendChild(b); return b; };
+  card('✓ ' + LANGS[pair.b].yes, () => convoAnswer(LANGS[pair.a].yes, LANGS[pair.b].yes));
+  card('✕ ' + LANGS[pair.b].no, () => convoAnswer(LANGS[pair.a].no, LANGS[pair.b].no));
+  card(CARD_TXT[pair.b][0], () => convoAnswer(CARD_TXT[pair.a][0], CARD_TXT[pair.b][0]));
+  const num = card('123 ' + CARD_TXT[pair.b][1], () => { const r = $('convoNumRow'); r.hidden = !r.hidden; num.setAttribute('aria-expanded', String(!r.hidden)); if (!r.hidden) $('convoNum').focus(); });
+  num.setAttribute('aria-expanded', 'false');
+  $('convoNumRow').hidden = true; $('convoNum').value = ''; $('convoNum').placeholder = CARD_TXT[pair.b][1];
+  convoMics();
+}
+function convoNumber() {
+  const v = $('convoNum').value.trim(); if (!v) return;
+  $('convoNum').value = ''; convoAnswer(v, v);
+}
+$('convoNumGo').onclick = convoNumber;
+$('convoNum').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); convoNumber(); } });
+$('micNear').onclick = () => chooseMode('a');   // gleiche Einwilligung und Fehlerbehandlung wie die Hauptknöpfe
+$('micFar').onclick = () => chooseMode('b');
 function convoSend(from) {
   const near = from === 'near', inp = $(near ? 'inNear' : 'inFar'), out = $(near ? 'outFar' : 'outNear');
   const text = inp.value.trim().slice(0, 500); if (!text) return;

@@ -23,6 +23,7 @@ enum SmokeTest {
         case "numbers": return AnyView(NumbersView().environmentObject(model))
         case "summary": return AnyView(SummaryView().environmentObject(model))
         case "learn": return AnyView(LearnView().environmentObject(model))
+        case "convo": return AnyView(ConversationModeView().environmentObject(model))
         case "card": return AnyView(ShowCardView().environmentObject(model))
         case "shortcuts": return AnyView(ShortcutsWindowView())
         case "caption": return AnyView(CaptionView().environmentObject(model))
