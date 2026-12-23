@@ -118,6 +118,8 @@ kennen, ignorieren sie.
 | `rice-field-village` | Dorf und Reisfelder | Schlangenbiss, Arzt, Klinik, Hitze, verirrt |
 | `night-market-bargain` | Nachtmarkt und Handeln | Polizei, Geldbeutel gestohlen, Erdnuss, Schalentiere, festgehalten |
 | `hostel-dorm` | Hostel und Schlafsaal | Diebstahl, Polizei, Feuer, Arzt |
+| `supermarket-grocery` | Supermarkt und Lebensmittel | Erdnuss- und Schalentier-Allergie, Arzt, Ohnmacht |
+| `public-toilet-hygiene` | Toilette und Hygiene unterwegs | Durchfall, Schwindel, Kind, Arzt |
 | `laundry-deposit` | Wäsche und Kaution | Pass nicht als Pfand, Quittung, Kaution zurück, Kleidung fehlt |
 | `vegan-vegetarian` | Vegetarisch, vegan und Allergene | schwere Allergie, Erdnuss, Nüsse, Soja, Sesam, Weizen, Schalentiere, Arzt |
 | `visa-extension` | Visumverlängerung | überzogen, Ablaufdatum, Verlängerung, Strafe |
@@ -319,7 +321,7 @@ Die Kategorie je Paket (`health`, `emergency`, `transport`, `food`, `money`, `st
 
 ### Runde 28: acht neue Pakete
 
-- **251 Pakete insgesamt:** Fundsache im Bus, Zug oder Taxi; E-Wallet und Guthaben; Stiche (Skorpion, Hundertfüßer, Bienen); Bettwanzen und Ungeziefer; Trinkwasser, Eis und Hygiene; Übernachtung im Tempel; Herrenfriseur; Wohnanlage (Besucher, Pakete, Sicherheit). Thai ohne Personalpronomen, `rom` ergänzt, vorhandene Fassungen für gemeinsame Sätze übernommen.
+- **Acht neue Pakete (251 insgesamt):** Fundsache im Bus, Zug oder Taxi; E-Wallet und Guthaben; Stiche (Skorpion, Hundertfüßer, Bienen); Bettwanzen und Ungeziefer; Trinkwasser, Eis und Hygiene; Übernachtung im Tempel; Herrenfriseur; Wohnanlage (Besucher, Pakete, Sicherheit). Thai ohne Personalpronomen, `rom` ergänzt, vorhandene Fassungen für gemeinsame Sätze übernommen.
 
 ## Unsichere Sätze (bitte zuerst prüfen)
 
@@ -355,7 +357,7 @@ Am wichtigsten sind die Sätze mit `critical` und die Tabelle [Unsichere Sätze]
 
 | Datei | Inhalt |
 |---|---|
-| `presets/*.json` | 251 Phrasenpakete: Sätze (`th`), Paketnamen (`names.th`), Kulturhinweise (`note.th`) |
+| `presets/*.json` | 253 Phrasenpakete: Sätze (`th`), Paketnamen (`names.th`), Kulturhinweise (`note.th`) |
 | `ios/Shared/phrases.json` | eingebautes Satzbuch der iPhone-App und des Widgets |
 | `ios/Dolmetscher/PartnerPhrases.swift` | Antwortkarten, „Sie sind dran“, Allergie-Karte |
 | `ios/Dolmetscher/Round4Views.swift` | Hilfesatz auf dem Bildschirm „Hilfe – jetzt“ |

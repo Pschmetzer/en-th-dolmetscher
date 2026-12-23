@@ -36,12 +36,12 @@
 
 ## Phrasenpakete
 
-- Weitere Szenarien nach Bedarf der Reisenden; jedes Paket mit Kulturhinweis und markierten wichtigen Sätzen.
-- Weitere Sprachen für die Pakete, sobald sich Muttersprachler für die Prüfung finden.
+- Weitere Szenarien nach Bedarf der Reisenden; jedes Paket mit Kulturhinweis und markierten wichtigen Sätzen. Status: PR [dc-task:1425796411] – zwei neue Pakete (`supermarket-grocery`, `public-toilet-hygiene`, 253 insgesamt), beide mit Kulturhinweis und kritischen Sätzen zuerst. Das Thema bleibt offen: weitere Szenarien kommen nach Wunsch der Reisenden (Issue *Funktion vorschlagen*).
+- Weitere Sprachen für die Pakete, sobald sich Muttersprachler für die Prüfung finden. [rejected: nicht baubar, solange sich keine Muttersprachler für die Prüfung gefunden haben; ungeprüfte Maschinenübersetzungen in weiteren Sprachen würden die Lücke aus [MUTTERSPRACHLER.md](MUTTERSPRACHLER.md) vergrößern] [dc-task:3500758666]
 
 ## Projekt
 
-- Thai-Qualität messbar machen: Prüfstand und offene Punkte stehen in [TH-QUALITAET.md](TH-QUALITAET.md).
+- Thai-Qualität messbar machen: Prüfstand und offene Punkte stehen in [TH-QUALITAET.md](TH-QUALITAET.md). Status: PR [dc-task:1634504176] – `tools/th_quality.py` fasst die messbaren Zahlen auf einer Seite zusammen (harte Thai-Regeln mit `--check`, Lautschrift-Anteil, geprüfte Pakete, Thai-Fälle im Benchmark). Offen: Natürlichkeit und Höflichkeit lassen sich nur durch Muttersprachler beurteilen, echte Stimmen fehlen weiter.
 - Zeitbudget für den Benchmark (`bench/latency_budget.py`, Runde 24): als Hinweis im manuellen Benchmark-Lauf; als feste Prüfung erst, wenn es einen Runner mit gleichbleibender Leistung gibt.
 - Benchmark-Baseline für die neuen Zahlen-, Uhrzeit- und Telefonnummern-Fälle auf `main` neu messen (siehe `bench/README.md`).
 - Veröffentlichte Releases mit Signatur und Notarisierung für die Mac-App, regelmäßig statt als „Unreleased“-Stand. Status: PR [dc-task:0082519198] – `tools/release_signed.py` hängt signierte, notarisierte Builds an den Release-Entwurf, `release-due.yml` erinnert, wenn ein Release fällig ist. Offen: Developer-ID-Zertifikat und Notarisierungsprofil auf dem Mac der Maintainer, der erste signierte Release.

@@ -4786,6 +4786,45 @@
    ]
   },
   {
+   "id": "public-toilet-hygiene",
+   "names": {
+    "de": "Toilette und Hygiene unterwegs",
+    "en": "Toilets and hygiene on the go",
+    "th": "ห้องน้ำและสุขอนามัยระหว่างเดินทาง"
+   },
+   "phrases": 20,
+   "critical": 4,
+   "reviewed": false,
+   "category": "general",
+   "keywords": [
+    "toilet",
+    "toilet paper",
+    "soap",
+    "sink",
+    "bin",
+    "coins",
+    "toilette",
+    "wc",
+    "klo",
+    "ห้องน้ำ",
+    "ส้วม",
+    "กระดาษชำระ"
+   ],
+   "keywords_de": [
+    "toilette",
+    "wc",
+    "klo",
+    "toilettenpapier",
+    "hygiene"
+   ],
+   "keywords_th": [
+    "ห้องน้ำ",
+    "ส้วม",
+    "กระดาษชำระ",
+    "สุขอนามัย"
+   ]
+  },
+  {
    "id": "refund-complaint-shop",
    "names": {
     "de": "Rückgabe und Beschwerde im Laden",
@@ -5459,6 +5498,45 @@
     "แดดเผา",
     "ผดร้อน",
     "ครีมกันแดด"
+   ]
+  },
+  {
+   "id": "supermarket-grocery",
+   "names": {
+    "de": "Supermarkt und Lebensmittel",
+    "en": "Supermarket and groceries",
+    "th": "ซูเปอร์มาร์เก็ตและของกิน"
+   },
+   "phrases": 20,
+   "critical": 4,
+   "reviewed": false,
+   "category": "food",
+   "keywords": [
+    "shopping basket",
+    "trolley",
+    "checkout",
+    "receipt",
+    "expiry date",
+    "discount",
+    "supermarkt",
+    "lebensmittel",
+    "einkaufen",
+    "ซูเปอร์มาร์เก็ต",
+    "ของกิน",
+    "แคชเชียร์"
+   ],
+   "keywords_de": [
+    "supermarkt",
+    "lebensmittel",
+    "einkaufen",
+    "kasse",
+    "mindesthaltbarkeit"
+   ],
+   "keywords_th": [
+    "ซูเปอร์มาร์เก็ต",
+    "ของกิน",
+    "แคชเชียร์",
+    "วันหมดอายุ"
    ]
   },
   {

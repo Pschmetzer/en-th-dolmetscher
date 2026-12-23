@@ -14,6 +14,12 @@ du helfen kannst. Überblick zu Muttersprachlern: [MUTTERSPRACHLER.md](MUTTERSPR
 | Erkennungsfehler (WER/CER), Zahlen, Uhrzeiten, Telefonnummern, Übersetzungsähnlichkeit | Benchmark mit synthetischen Stimmen | `bench/`, Tags `num`, `time`, `phone`, `digits` in `bench/cases.json` |
 | Form der Phrasenpakete (Pflichtfelder, kritische Sätze zuerst, keine Pronomen ฉัน/ผม in Satzbuch-Sätzen) | Schema und Tests | `docs/presets.schema.json`, `tests/test_presets*.py` |
 
+Alles auf einer Seite: `python3 tools/th_quality.py` (mit `--json` maschinenlesbar, mit `--check` Exitcode 1 bei einer
+verletzten harten Regel). Es zählt Sätze und kritische Sätze, die Verstöße gegen die Thai-Regeln aus
+[PRESETS.md](PRESETS.md) (Partikel, Pronomen, vertrautes นะ, Dubletten, Sätze ohne Thai-Schrift), den Anteil der Sätze mit
+Lautschrift, die muttersprachlich geprüften Pakete und die Thai-Fälle im Benchmark. Zahlen zur Natürlichkeit gibt es
+dort nicht und wird es nie geben: dafür bleibt nur die Prüfung durch Muttersprachler.
+
 ## Was nur Menschen beurteilen können
 
 - **Natürlichkeit und Höflichkeit** der Sätze: passen ครับ/ค่ะ zum Sprecher, ist der Ton im Restaurant, beim Arzt oder
