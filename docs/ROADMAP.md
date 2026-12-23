@@ -22,7 +22,7 @@
 
 ## iPhone und iPad
 
-- Claude-Übersetzung als Option (bisher nur Mac).
+- Claude-Übersetzung als Option (bisher nur Mac). Status: PR [dc-task:2249903191] – `ClaudeTranslation.swift` (Anfrage, Antwort, Entschärfung) und ein Hook in `Translator`: mit Schlüssel geht ein online übersetzter Satz zuerst an Claude (nur nach Apple, nur mit „Online“ an, nie im Modus „Nur offline“), bei Fehler weiter an Google/MyMemory; ohne Schlüssel unverändert. Offen: Eingabefeld und Keychain-Ablage für den Schlüssel in den Einstellungen, Texte in allen Oberflächensprachen, Datenschutztext und App-Store-Angaben (Gesprächstext geht dann an Anthropic), Kostenanzeige; nicht mit Xcode gebaut oder auf einem iPhone erprobt.
 - Sprachbefehle und Wake-Word jenseits von Englisch.
 - Mehr Widgets und Steuerelemente auf Basis der vorhandenen Schnellsatz-Widgets und Live-Aktivität. Status: PR [dc-task:1327381283] – Schnellzugriff-Widget, Steuerelement „Satz sagen“, Knopf „Noch einmal vorlesen“ in der Live-Aktivität. Offen: auf einem iPhone erproben.
 

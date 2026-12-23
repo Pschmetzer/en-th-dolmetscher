@@ -6,7 +6,7 @@ import Translation
 
 struct TranslationResult: Sendable {
     var text: String
-    var provider: String   // "apple" | "google" | "mymemory"
+    var provider: String   // "apple" | "google" | "mymemory" | "claude"
 }
 
 enum TranslateError: LocalizedError, Equatable {
@@ -241,12 +241,17 @@ actor Translator {
     private let http: URLSession
     private let isOnline: @Sendable () -> Bool
     private let useApple: Bool
+    /// Claude-Schlüssel (optional). Ohne Schlüssel (Standard) bleibt alles wie bisher; mit Schlüssel geht ein
+    /// online übersetzter Satz zuerst an Claude und bei Fehler weiter an Google/MyMemory.
+    private let claudeKey: @Sendable () -> String?
 
     /// Für Tests: eigene URLSession (URLProtocol-Stub), Netzstatus und ohne Apple-Übersetzung.
-    init(http: URLSession = Translator.privateSession, isOnline: @escaping @Sendable () -> Bool = { NetStatus.shared.online }, useApple: Bool = true) {
+    init(http: URLSession = Translator.privateSession, isOnline: @escaping @Sendable () -> Bool = { NetStatus.shared.online }, useApple: Bool = true,
+         claudeKey: @escaping @Sendable () -> String? = { nil }) {
         self.http = http
         self.isOnline = isOnline
         self.useApple = useApple
+        self.claudeKey = claudeKey
     }
 
     /// Der Gesprächstext geht an Google/MyMemory (im Body, nie in der URL): nie in den Festplatten-Cache (URLCache) oder Cookies schreiben.
@@ -336,6 +341,12 @@ actor Translator {
         guard allowOnline else { throw appleFailed ? TranslateError.appleFailed : TranslateError.offlineMissing }
         guard isOnline() else { throw TranslateError.noNetwork }
         guard breaker.allows(at: Date()) else { throw TranslateError.cooldown }
+        if let key = ClaudeTranslation.cleanKey(claudeKey()), ClaudeTranslation.fits(text),
+           let out = try? await claude(text, from: from, to: to, key: key), !out.isEmpty {
+            breaker.succeeded()
+            return TranslationResult(text: out, provider: "claude")
+        }
+        try Task.checkCancellation()
         let (result, limited) = await onlineAttempt(text, from: from, to: to, protectNames: from == .en)
         try Task.checkCancellation()
         if let result {
@@ -434,6 +445,14 @@ actor Translator {
         case .rateLimited: throw OnlineError.rateLimited
         case .failed: throw OnlineError.http
         }
+    }
+
+    /// Fehler (kein Schlüssel, 401, 429, Zeitlimit, Ablehnung) heißen „kein Ergebnis“: dann übersetzt Google.
+    private func claude(_ text: String, from: Lang, to: Lang, key: String) async throws -> String? {
+        guard let req = ClaudeTranslation.request(text: text, from: from, to: to, key: key) else { return nil }
+        let (data, response) = try await http.data(for: req)
+        try Self.check(response)
+        return ClaudeTranslation.parse(data)
     }
 
     private func google(_ text: String, from: Lang, to: Lang) async throws -> String {
