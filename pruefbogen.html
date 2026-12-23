@@ -101,7 +101,7 @@ var L = { ok: 'passt', korrigiert: 'so besser', unklar: 'unklar' };
 function load() { try { return JSON.parse(localStorage.getItem(STORE + cur.pack.id)) || {}; } catch (e) { return {}; } }
 function persist() { try { localStorage.setItem(STORE + cur.pack.id, JSON.stringify(cur.answers)); } catch (e) { /* privater Modus: dann bleibt es nur in der Seite */ } }
 function updateCount() {
-  var done = cur.rows.filter(function (r) { var a = cur.answers[r.id]; return a && a.status; }).length;
+  var done = cur.rows.filter(function (r) { var a = cur.answers[r.id]; return a && a.status && (a.status !== 'korrigiert' || String(a.fix || '').trim()); }).length;
   $('count').textContent = done + ' von ' + cur.rows.length + ' beantwortet';
 }
 function render() {
@@ -115,7 +115,7 @@ function render() {
     var fixWrap = document.createElement('div'); fixWrap.hidden = a.status !== 'korrigiert';
     var fix = document.createElement('input'); fix.type = 'text'; fix.lang = 'th'; fix.maxLength = 200; fix.value = a.fix || '';
     fix.setAttribute('aria-label', 'Bessere Thai-Fassung für: ' + r.en); fix.placeholder = 'Deine Thai-Fassung';
-    fix.addEventListener('input', function () { a.fix = fix.value; persist(); });
+    fix.addEventListener('input', function () { a.fix = fix.value; persist(); updateCount(); });
     fixWrap.appendChild(fix);
     STATUSES.forEach(function (s) {
       var lab = document.createElement('label'), inp = document.createElement('input');
@@ -133,19 +133,21 @@ function render() {
   updateCount();
 }
 function show(pack) {
-  cur.pack = pack; cur.answers = load();
+  if (cur.pack !== pack) { cur.pack = pack; cur.answers = load(); }   // gleiches Paket (Filter): Eingaben im Speicher behalten
   cur.rows = packRows(pack, $('onlycrit').checked);
   $('state').className = 'state'; $('state').textContent = cur.rows.length ? '' : 'In diesem Paket gibt es keine wichtigen Sätze.';
   render();
 }
 function fail(msg) { $('state').className = 'state err'; $('state').textContent = msg; }
+var gen = 0;
 function choose() {
-  var id = $('pack').value; $('list').textContent = ''; $('bar').hidden = true;
+  var id = $('pack').value, my = ++gen; $('list').textContent = ''; $('bar').hidden = true;
+  cur.pack = null; cur.rows = []; cur.answers = {};
   if (!id) return;
   $('state').className = 'state'; $('state').textContent = 'Lädt …';
   fetch('presets/' + encodeURIComponent(id) + '.json').then(function (r) {
     if (!r.ok) throw new Error(r.status); return r.json();
-  }).then(function (d) { d.id = d.id || id; show(d); }).catch(function () { fail('Das Paket konnte nicht geladen werden. Bitte Seite neu laden.'); });
+  }).then(function (d) { if (my !== gen) return; d.id = d.id || id; show(d); }).catch(function () { if (my !== gen) return; fail('Das Paket konnte nicht geladen werden. Bitte Seite neu laden.'); });
 }
 function save() {
   var rows = packRows(cur.pack, false).map(function (r) {   // immer das ganze Paket, damit die Datei zur Prüfung passt

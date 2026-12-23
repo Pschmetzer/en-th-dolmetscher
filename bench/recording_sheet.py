@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-AUDIO_EXT = (".wav", ".m4a", ".mp3", ".flac")
+AUDIO_EXT = (".wav", ".m4a", ".mp3", ".aiff", ".flac", ".ogg", ".caf")   # wie run_bench.py
 
 
 def load_cases(path=None):

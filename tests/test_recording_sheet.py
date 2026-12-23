@@ -19,6 +19,14 @@ def test_rows_mark_recorded_and_missing(tmp_path):
     assert [r["id"] for r in rs.build_rows(CASES, tmp_path, missing_only=True)] == ["en01"]
 
 
+def test_all_runner_extensions_count_as_recorded(tmp_path):
+    (tmp_path / "th01.aiff").write_bytes(b"x")
+    (tmp_path / "en01.ogg").write_bytes(b"x")
+    assert rs.build_rows(CASES, tmp_path, missing_only=True) == []
+    (tmp_path / "x.caf").write_bytes(b"x")
+    assert "x" in rs.recorded_ids(tmp_path)
+
+
 def test_filters_by_lang_and_tag(tmp_path):
     assert [r["id"] for r in rs.build_rows(CASES, tmp_path, lang="en")] == ["en01"]
     assert [r["id"] for r in rs.build_rows(CASES, tmp_path, tags=["short"])] == ["th01"]
