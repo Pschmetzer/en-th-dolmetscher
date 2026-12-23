@@ -34,6 +34,23 @@ def fetch(base, path, timeout=20):
         return r.status, r.headers.get("Content-Type", ""), r.read()
 
 
+def fetch_headers(base, path, timeout=20):
+    """Antwort-Header (Namen klein) von `path`."""
+    req = urllib.request.Request(base + path, headers={"User-Agent": UA, "Cache-Control": "no-cache"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:        # noqa: S310
+        return {k.lower(): v for k, v in r.headers.items()}
+
+
+def header_errors(headers):
+    """Fehler, wenn der Header Content-Security-Policy fehlt oder `default-src 'none'` nicht enthält."""
+    csp = (headers or {}).get("content-security-policy", "")
+    if not csp:
+        return ["index.html: kein Content-Security-Policy-Header"]
+    if "default-src 'none'" not in csp:
+        return ["index.html: Content-Security-Policy-Header ohne default-src 'none'"]
+    return []
+
+
 def local_cache_version(root=ROOT):
     m = CACHE_RE.search((pathlib.Path(root) / "sw.js").read_text(encoding="utf-8"))
     return m.group(1) if m else None
@@ -55,8 +72,8 @@ def sw_preset_drift(sw_text, index_ids):
     return errors
 
 
-def check(base, sample=8, root=ROOT):
-    """Liste der Fehler (leer = alles gut)."""
+def check(base, sample=8, root=ROOT, require_header=False):
+    """Liste der Fehler (leer = alles gut). Mit require_header muss die CSP auch als HTTP-Header kommen."""
     errors, bodies = [], {}
     for path in CORE:
         try:
@@ -76,6 +93,11 @@ def check(base, sample=8, root=ROOT):
     html = bodies.get("index.html", b"").decode("utf-8", "replace")
     if html and "Content-Security-Policy" not in html:
         errors.append("index.html: keine Content-Security-Policy")
+    if require_header and "index.html" in bodies:
+        try:
+            errors.extend(header_errors(fetch_headers(base, "index.html")))
+        except (urllib.error.URLError, OSError) as e:
+            errors.append(f"index.html: Header nicht lesbar ({e})")
     sw = bodies.get("sw.js", b"").decode("utf-8", "replace")
     if sw and not CACHE_RE.search(sw):
         errors.append("sw.js: keine Cache-Version (const CACHE = ...)")
@@ -122,6 +144,8 @@ def main(argv=None):
     ap.add_argument("url", help="Basisadresse der Seite, z. B. https://example.org/dolmetscher/")
     ap.add_argument("--wait", type=int, default=0, help="Sekunden warten, bis die Cache-Version dem Repo entspricht")
     ap.add_argument("--sample", type=int, default=8, help="Anzahl der abgerufenen Phrasenpakete")
+    ap.add_argument("--require-header", action="store_true",
+                    help="CSP muss als HTTP-Header kommen (GitHub Pages kann das nicht; für Netlify/Cloudflare mit _headers)")
     a = ap.parse_args(argv)
     if not a.url.startswith(("http://", "https://")):
         ap.error("nur http:// oder https://")
@@ -134,7 +158,7 @@ def main(argv=None):
         if not wait_for_deploy(base, expected, a.wait):
             print("FEHLER: Deploy mit der erwarteten Version nicht erschienen")
             return 1
-    errors = check(base, a.sample)
+    errors = check(base, a.sample, require_header=a.require_header)
     for e in errors:
         print("FEHLER:", e)
     if not errors:

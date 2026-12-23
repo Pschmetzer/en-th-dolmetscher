@@ -1,10 +1,14 @@
 // Opens the web page in Chromium, scans every tab with axe-core (WCAG 2 A/AA) and fails on serious or critical findings
 // or on script errors. Start a static server first: python3 -m http.server 8000 (from the repository root).
-import { chromium } from 'playwright';
+import * as pw from 'playwright';
+
+// BROWSER=chromium (Standard) | webkit | firefox
+const engine = pw[process.env.BROWSER || 'chromium'];
+if (!engine) throw new Error('BROWSER muss chromium, webkit oder firefox sein');
 import AxeBuilder from '@axe-core/playwright';
 
 const base = process.env.WEB_URL || 'http://localhost:8000/';
-const browser = await chromium.launch();
+const browser = await engine.launch();
 let failed = false;
 for (const scheme of ['light', 'dark']) {
   const page = await (await browser.newContext({ colorScheme: scheme, viewport: { width: 390, height: 844 } })).newPage();
