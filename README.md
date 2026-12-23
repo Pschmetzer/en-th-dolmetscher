@@ -50,7 +50,7 @@ Current version: 1.3 (single source: `version` in `pyproject.toml`). What change
 
 There is no ready-made download yet; you build the app from source. That takes one command.
 
-1. Requirements: a Mac with **Apple Silicon** (M1 or later, no Intel), macOS 14 or newer, the Xcode Command Line Tools (`xcode-select --install`) and [uv](https://docs.astral.sh/uv/) (`brew install uv` or the installer from astral.sh). **Homebrew Python and ffmpeg are not needed.**
+1. Requirements: a Mac with **Apple Silicon** (M1 or later; Intel Macs are possible with `DOLMETSCHER_ARCH=x86_64 ./build.sh`, experimental and slower: CPU only, not yet tried on a real Intel Mac), macOS 14 or newer, the Xcode Command Line Tools (`xcode-select --install`) and [uv](https://docs.astral.sh/uv/) (`brew install uv` or the installer from astral.sh). **Homebrew Python and ffmpeg are not needed.**
 2. Get the code: `git clone https://github.com/Pschmetzer/en-th-dolmetscher.git` (or “Code → Download ZIP” on GitHub) and open the folder in Terminal.
 3. Build and install:
 
@@ -149,7 +149,7 @@ Pick *My language* and *Partner's language*. Every pair of these 20 languages wo
 
 - **iPhone:** the list depends on the device. Languages without on-device recognition are hidden; ⬇︎ means a model, language pack or voice still has to be downloaded, 🌐 means Apple cannot translate the pair on the device (online only). For pairs written in the same script (e.g. English ⇄ German, Russian ⇄ Ukrainian, Chinese ⇄ Japanese) “Automatic” is hidden and you choose the direction by tapping.
 - **Only with Thai in the pair:** ครับ/ค่ะ politeness, the Thai Whisper model, 555 laughter, Thai number words and Thai transliteration (Mac); politeness, Baht calculator, Thai emergency numbers and the built-in phrasebook (iPhone).
-- **Only with English in the pair:** the wake word and voice commands (“Translator, …”), on Mac and iPhone.
+- **Wake word and voice commands (“Translator, …”)** are English. On the Mac they also work when English is not in the pair (e.g. German ⇄ Thai): short sentences that sound English get one extra English recognition pass, so this costs a little CPU. On the iPhone they still need English in the pair.
 - **Voice profiles** (Mac) can be recorded in English, Thai, German, Spanish, French, Italian, Portuguese or Dutch; the other languages follow.
 - The new languages are **not yet tested with real speakers**; recognition thresholds are not calibrated for them. The Mac voice list was checked against `edge-tts --list-voices` (Nov 2026).
 
@@ -190,7 +190,7 @@ How it works: the microphone is cut into sentences (Silero voice activity detect
 
 ### Voice commands
 
-Talk to it like Siri: start with **“Translator, …”** (or “Hey translator, …”). Commands are spoken in English, are never translated and only work when English is one of the two languages of the pair. Besides Thai/English, the English language names work too (“Translator, German only”, “Translator, Spanish off”). In noise or with a strong accent a command can be misheard.
+Talk to it like Siri: start with **“Translator, …”** (or “Hey translator, …”). Commands are spoken in English and are never translated. On the iPhone they need English in the pair; on the Mac they also work for pairs without English (short sentences only, a command can be missed if the speech recognition takes your English for another language). Besides Thai/English, the English language names work too (“Translator, German only”, “Translator, Spanish off”). In noise or with a strong accent a command can be misheard.
 
 | Say | Effect |
 |---|---|

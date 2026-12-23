@@ -68,7 +68,7 @@ Claude-Übersetzung ist optional und kostet pro Satz (Abrechnung bei Anthropic).
 2. Freien Speicher prüfen: Die Einrichtung zeigt den Bedarf (etwa 0,4 GB Umgebung, etwa 3,5 GB mit Modellen) und meldet „Nicht genug freier Speicher“ oder „Der Speicher ist voll“.
 3. „Erneut versuchen“ drücken. „Log zeigen“ öffnet das Einrichtungs-Log (`setup.log`, siehe oben).
 4. „Ein Download ist beschädigt (Prüfsumme stimmt nicht)“: später erneut versuchen oder die App aktualisieren.
-5. „Dieser Mac wird nicht unterstützt“: Der Dolmetscher braucht Apple Silicon (M1 oder neuer), Intel-Macs gehen nicht.
+5. „Dieser Mac wird nicht unterstützt“: Die fertige App ist für Apple Silicon (M1 oder neuer) gebaut. Für einen Intel-Mac baut man sie selbst: `DOLMETSCHER_ARCH=x86_64 ./build.sh` (experimentell, nur CPU, noch nicht auf einem echten Intel-Mac erprobt).
 6. „Diese App-Kopie ist unvollständig“: App neu laden beziehungsweise neu bauen (`./build.sh --install`).
 7. Nach einem App-Update mit geänderten Paketen richtet die App die Umgebung selbst neu ein; manuell geht es in den Einstellungen mit „Python-Umgebung neu einrichten …“.
 

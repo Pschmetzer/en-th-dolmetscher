@@ -6144,6 +6144,8 @@ def _env_beam():
 
 
 WAKE_S = 6.0                     # s nach dem "Yes?", in denen ein Folgesatz als Befehl gilt
+WAKE_ANY_MAX_S = 4.0             # Paar ohne Englisch: nur so kurze Äußerungen werden auf das englische Weckwort geprüft
+WAKE_ANY_MIN_P = 0.3             # … und nur, wenn die Spracherkennung Englisch für möglich hält (spart die Zusatz-Erkennung)
 DEGRADE_AT = 3                   # ab so vielen wartenden Äußerungen: keine Zusatz-Läufe (Second-Look, Alts)
 _DROP_CODES = (("zu kurz", "too_short"), ("befehl", "command"), ("andere Sprache", "other_language"),
                ("weder ", "other_language"),("gesperrt", "locked"), ("nur ", "locked"),
@@ -6840,6 +6842,30 @@ class Engine:
 
     supports_defer = True               # Runde 23: work_loop darf Übersetzen/Vorlesen zurückstellen (defer=True)
 
+    def _outside_pair_command(self, audio, info, uid, speak, stt):
+        """Paar ohne Englisch (z. B. de/th): Weckwort und Befehle bleiben Englisch ("Translator, pause"). Eine kurze,
+        englisch klingende Äußerung wird einmal auf Englisch erkannt; nur ein Weckwort am Satzanfang (oder ein
+        Folgesatz im Wake-Fenster) zählt als Befehl, alles andere wird wie bisher als „andere Sprache“ verworfen.
+        True = Befehl ausgeführt, der Satz ist erledigt."""
+        try:
+            text = stt(audio, "en", hotwords=HOTWORDS)[0]
+        except Exception as e:                           # noqa: BLE001 – Erkennungsfehler: normal weiter (verwerfen)
+            log({"wake_any": "fehler", "err": _errtxt(e)})
+            return False
+        woke = match_wake(text) if text else None        # "" = bloßes Weckwort, None = kein Weckwort
+        if woke is None and not (time.monotonic() < self.awake_until and text and len(text.split()) <= 4):
+            return False
+        cmd = woke if woke is not None else text
+        info.update(command=cmd, wake_any=True)
+        log(info)
+        emit("dropped", reason="befehl", code="command", id=uid)
+        deliver_drain()
+        reply = self.command(_strip_punct(cmd))
+        if reply and speak:
+            self.reply(reply)
+        emit("listening")
+        return True
+
     def process(self, audio, speak=True, rms=None, uid=None, t_end=None, version=None, defer=False):
         uid = uid or new_id()
         emit("thinking", id=uid)
@@ -6952,6 +6978,9 @@ class Engine:
                 info.update(role=role, role_how=r.get("how"), sim_me=r.get("sim_me"), sim_her=r.get("sim_her"))
             except Exception as e:
                 log({"role": "fehler", "err": _errtxt(e)})
+        if ("en" not in PAIR and role != "other" and audio.size / SR <= WAKE_ANY_MAX_S
+                and p.get("en", 0.0) >= WAKE_ANY_MIN_P and self._outside_pair_command(audio, info, uid, speak, stt)):
+            return None
         if neither_pair_lang(pe, pt, role):       # keine der zwei Sprachen (Geräusch, Musik) -> ignorieren
             return self._drop(info, "andere Sprache", uid,
                               f"weder {lang_name(A, True)} noch {lang_name(B, True)}")

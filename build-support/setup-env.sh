@@ -61,7 +61,7 @@ fail() {   # Fehlerart aus dem Log erraten, Teil-Umgebung entfernen
   exit 1
 }
 
-[ "$(uname -m)" = arm64 ] || { echo "nur Apple Silicon (arm64), gefunden: $(uname -m)" >>"$LOG"; echo "fail arch"; exit 1; }
+case "$(uname -m)" in arm64|x86_64) ;; *) echo "nur arm64 oder x86_64, gefunden: $(uname -m)" >>"$LOG"; echo "fail arch"; exit 1 ;; esac
 [ -x "$UV" ] || { echo "uv fehlt: $UV" >>"$LOG"; echo "fail failed"; exit 1; }
 [ -f "$LOCK" ] && [ -f "$STAMP" ] || { echo "Lock/Stempel fehlt" >>"$LOG"; echo "fail failed"; exit 1; }
 
