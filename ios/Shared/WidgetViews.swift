@@ -140,6 +140,89 @@ struct PhraseButton: View {
     }
 }
 
+/// Ein Knopf des Schnellzugriff-Widgets: vorhandene App Intents, keine Daten der App.
+enum QuickAction: String, CaseIterable {
+    case listen, again, swap, emergency, taxi
+
+    /// Das kleine Widget hat Platz für vier: die Taxi-Karte fehlt dort (es gibt sie als Steuerelement).
+    static func shown(for family: WidgetFamily) -> [QuickAction] {
+        family == .systemSmall ? [.listen, .again, .swap, .emergency] : allCases
+    }
+
+    var symbol: String {
+        switch self {
+        case .listen: return "mic.fill"
+        case .again: return "speaker.wave.2.fill"
+        case .swap: return "arrow.left.arrow.right"
+        case .emergency: return "sos"
+        case .taxi: return "car.fill"
+        }
+    }
+
+    var textKey: String {
+        switch self {
+        case .listen: return "w_listen"
+        case .again: return "w_again"
+        case .swap: return "w_swap_short"
+        case .emergency: return "w_emergency"
+        case .taxi: return "w_taxi"
+        }
+    }
+}
+
+struct QuickActionsView: View {
+    let family: WidgetFamily
+
+    var body: some View {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: family == .systemSmall ? 2 : 3)
+        LazyVGrid(columns: columns, spacing: 6) {
+            ForEach(QuickAction.shown(for: family), id: \.self) { button($0) }
+        }
+        // Feste Kachelgröße: sehr große Schrift würde die Knöpfe abschneiden.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    @ViewBuilder private func button(_ action: QuickAction) -> some View {
+        switch action {
+        case .listen: Button(intent: StartInterpreterIntent()) { tile(action) }.buttonStyle(.plain)
+        case .again: Button(intent: SpeakLastTranslationIntent()) { tile(action) }.buttonStyle(.plain)
+        case .swap: Button(intent: SwapLanguagePairIntent()) { tile(action) }.buttonStyle(.plain)
+        case .emergency: Button(intent: OpenEmergencyControlIntent()) { tile(action) }.buttonStyle(.plain)
+        case .taxi: Button(intent: OpenTaxiControlIntent()) { tile(action) }.buttonStyle(.plain)
+        }
+    }
+
+    private func tile(_ action: QuickAction) -> some View {
+        let tint = action == .emergency ? StatusColor.error : StatusColor.warning
+        return VStack(spacing: 3) {
+            Image(systemName: action.symbol).font(.title3).foregroundStyle(tint)
+            Text(WidgetTexts.text(action.textKey)).font(.caption2).lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: .infinity, minHeight: 52)
+        .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// „Noch einmal vorlesen“ in der Live-Aktivität: nur wenn ein Satz sichtbar ist (nie bei gesperrtem Gerät).
+struct RepeatButton: View {
+    let state: ListeningActivityAttributes.ContentState
+    @Environment(\.redactionReasons) private var redaction
+
+    static func isShown(_ state: ListeningActivityAttributes.ContentState) -> Bool {
+        state.hidden != true && !state.translation.isEmpty
+    }
+
+    var body: some View {
+        if Self.isShown(state), !redaction.contains(.privacy) {
+            Button(intent: RepeatLastTranslationIntent()) {
+                Image(systemName: "speaker.wave.2.fill")
+            }
+            .accessibilityLabel(WidgetTexts.text("w_speak_last"))
+        }
+    }
+}
+
 struct LiveStatusIcon: View {
     let status: ListeningActivityAttributes.Status
     private var tint: Color { status == .hearing ? StatusColor.ok : (status == .paused || status == .interrupted) ? Color.secondary : StatusColor.warning }
@@ -194,6 +277,7 @@ struct LiveLockView: View {
                 Text(state.statusText).font(.subheadline.weight(.semibold))
                 Spacer()
                 Text(pair).font(.caption)
+                RepeatButton(state: state)
                 StopButton()
             }
             LastSentence(state: state)

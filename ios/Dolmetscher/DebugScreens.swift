@@ -60,6 +60,12 @@ struct WidgetPreviewScreen: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
+                QuickActionsView(family: .systemSmall)
+                    .padding(12).frame(width: 170, height: 170)
+                    .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 22))
+                QuickActionsView(family: .systemMedium)
+                    .padding(12).frame(width: 364, height: 170)
+                    .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 22))
                 QuickPhrasesView(entry: .make(ids: [], female: false), family: .systemSmall)
                     .padding(12).frame(width: 170, height: 170)
                     .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 22))

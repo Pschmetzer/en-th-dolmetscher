@@ -4,6 +4,8 @@ User-facing changes, newest first. Numbers in brackets are the pull requests on 
 
 ## Unreleased
 
+- **Signed Mac releases (tooling for maintainers):** `tools/release_signed.py` builds the signed and notarised ZIP and DMG on the maintainer's Mac and attaches them to the draft release; publishing stays manual. A weekly workflow opens an issue when changes have been unreleased for four weeks or more since the last release. No signed release has been published with it yet.
+- **iPhone: more widgets and controls:** a *Quick actions* widget (small and medium: listen, repeat, swap languages, emergency, and in medium the taxi card), a *Say phrase* control for Control Center, lock screen or Action button with a phrase you choose, and a button in the Live Activity and Dynamic Island that reads the last translation again (only while the iPhone is unlocked).
 - **Conversation mode, answer cards and flashcards on the Mac:** a split window (⇧⌘D) with the top half turned around for the person opposite; each half shows the conversation in its own language and has its own “Speak” button. Answer cards (yes, no, don't know, a number) need no translator. The Learn window has flashcards with five Leitner boxes; cards are only created when you press the button (never in private or sensitive mode) and stay in `learn.json` on this Mac.
 - **Conversation mode in the browser:** the two-person screen now has a microphone button on each half (where the browser can recognise speech) and answer cards (yes, no, don't know, a number) for the person opposite.
 - **WebKit checks as an iPhone:** the browser tests take `DEVICE="iPhone 15"`, and the WebKit job in CI uses it.

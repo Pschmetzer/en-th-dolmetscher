@@ -33,6 +33,22 @@ struct StopListeningIntent: LiveActivityIntent {
     }
 }
 
+/// Knopf „Noch einmal vorlesen“ in der Live-Aktivität: läuft in der App, ohne sie nach vorn zu holen. Nur entsperrt,
+/// weil sonst ein Gesprächssatz auf einem fremden, gesperrten Gerät abgespielt werden könnte.
+struct RepeatLastTranslationIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Speak last translation"
+    static let isDiscoverable = false
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        #if !WIDGET_EXT
+        InterpreterModel.shared.speakLast()
+        #endif
+        return .result()
+    }
+}
+
 /// Satz aus dem eingebauten Satzbuch vorlesen (Schnellsätze-Widget). Öffnet die App: nur sie kann sprechen.
 struct SayPhraseIntent: AppIntent {
     static let title: LocalizedStringResource = "Say phrase"

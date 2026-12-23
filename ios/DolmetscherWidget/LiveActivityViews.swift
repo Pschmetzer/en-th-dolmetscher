@@ -14,7 +14,9 @@ struct ListeningLiveActivity: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) { LiveStatusIcon(status: context.state.status) }
-                DynamicIslandExpandedRegion(.trailing) { StopButton() }
+                DynamicIslandExpandedRegion(.trailing) {
+                    HStack { RepeatButton(state: context.state); StopButton() }
+                }
                 DynamicIslandExpandedRegion(.center) {
                     Text(context.state.statusText).font(.caption).foregroundStyle(.secondary)
                 }

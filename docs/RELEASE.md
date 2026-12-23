@@ -16,6 +16,32 @@ Release-Schritt); die iPhone-App hat ihren Ablauf in [../ios/README.md](../ios/R
    git tag -a vX.Y -m "X.Y" && git push origin vX.Y
    ```
 
+6. Warten, bis `release.yml` den Entwurf angelegt hat, dann die signierten Builds anhängen (siehe unten).
+7. Notes lesen und im Entwurf von Hand auf „Publish“ klicken.
+
+## Signiert und notarisiert (auf dem eigenen Mac)
+
+Einmalig: ein Zertifikat *Developer ID Application* (Apple Developer Program) im Schlüsselbund und ein
+Notarisierungsprofil (`xcrun notarytool store-credentials <name>`). Außerdem `gh auth login` und die
+`uv`-Version aus `build.sh` (`UV_VERSION`). Dann je Release:
+
+```bash
+export DOLMETSCHER_SIGN_IDENTITY="Developer ID Application: Name (TEAMID)"
+export DOLMETSCHER_NOTARY_PROFILE="<name>"
+git checkout vX.Y
+python3 tools/release_signed.py
+```
+
+Das Skript bricht ab, wenn der Stand nicht genau der Tag ist, Dateien geändert sind oder der Release schon
+veröffentlicht ist. Sonst baut es mit `./build.sh --release` (signiert, notarisiert, geheftet), lädt ZIP, DMG und
+Prüfsummen in den Entwurf und entfernt dort die unsignierten Dateien. Es veröffentlicht nichts.
+
+## Regelmäßig
+
+`release-due.yml` legt montags das Issue „Mac-Release fällig“ an, wenn unter *Unreleased* etwas steht und der
+letzte Release mindestens 28 Tage alt ist (lokal: `python3 tools/release_due.py`). Ist schon eines offen, kommt
+kein zweites; nach dem Release das Issue schließen.
+
 ## Was der Workflow `release.yml` macht
 
 Beim Tag `v*`:
@@ -26,7 +52,9 @@ Beim Tag `v*`:
 3. **Release-Entwurf** (letzter Schritt des Bau-Jobs, nur dort `contents: write`): ein GitHub-Release als **Entwurf** (`draft`) mit dem Changelog-Auszug als Notes und dem ZIP samt
    Prüfsumme. Der Entwurf wird **nicht** veröffentlicht: Notes lesen, bei Bedarf kürzen, dann von Hand auf „Publish“ klicken.
 
-Es gibt keine Signier-Secrets und keinen Upload in einen Store; signierte, notarisierte Builds entstehen lokal.
+Es gibt keine Signier-Secrets und keinen Upload in einen Store; signierte, notarisierte Builds entstehen lokal
+(`tools/release_signed.py`). Ein erneuter Lauf des Workflows lädt die unsignierten Dateien wieder in den Entwurf:
+danach das Skript noch einmal ausführen oder sie von Hand löschen.
 
 ## Release-Notes vorab ansehen
 
