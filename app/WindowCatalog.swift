@@ -9,6 +9,7 @@ enum WindowCatalog {
     static let all: [Entry] = [
         Entry(id: "main", inMenuBar: true),
         Entry(id: "partner", inMenuBar: true),
+        Entry(id: "convo", inMenuBar: true),
         Entry(id: "history", inMenuBar: true),
         Entry(id: "whatsnew", inMenuBar: false),
         Entry(id: "mini", inMenuBar: true),

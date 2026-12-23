@@ -16,6 +16,7 @@ enum R24T {
         "numbers_title": ["de": "Zahlen & Preise", "en": "Numbers & prices", "th": "ตัวเลขและราคา"],
         "summary_title": ["de": "Zusammenfassung", "en": "Summary", "th": "สรุปการสนทนา"],
         "learn_title": ["de": "Lernen", "en": "Learn", "th": "เรียนรู้"],
+        "convo_title": ["de": "Gesprächsmodus", "en": "Conversation mode", "th": "โหมดสนทนา"],
         "card_title": ["de": "Zeig-Karte", "en": "Show card", "th": "การ์ดแสดง"],
         "shortcuts_title": ["de": "Tastaturkürzel", "en": "Keyboard shortcuts", "th": "ปุ่มลัด"],
         "rate_label": ["de": "Kurs (Baht pro Euro)", "en": "Rate (baht per euro)", "th": "อัตราแลกเปลี่ยน (บาทต่อยูโร)"],

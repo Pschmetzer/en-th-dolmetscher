@@ -31,9 +31,10 @@ Wenn ein anderes Programm ein Kürzel schon belegt, zeigt die App einen Hinweis 
 | ⌘F | Suche im Gespräch |
 | ⌘+ / ⌘- / ⌘0 | Schrift größer / kleiner / zurücksetzen (⌘= wirkt wie ⌘+) |
 | ⇧⌘P | Partneransicht öffnen |
+| ⇧⌘D | Gesprächsmodus (geteiltes Fenster, obere Hälfte gedreht, Antwortkarten) |
 | ⇧⌘N | Zahlen & Preise (Umrechnung THB ↔ EUR, Zahl groß zeigen, Verhandlungshilfe) |
 | ⇧⌘U | Zusammenfassung des Gesprächs (To-dos, Fragen, Preise) |
-| ⇧⌘L | Lernen (Wort für Wort, Lückentext, Anki-Karten) |
+| ⇧⌘L | Lernen (Karteikarten, Wort für Wort, Lückentext, Anki-Karten) |
 | ⇧⌘Y | Zeig-Karte für das Gegenüber (mit Satzbuch-Fallback) |
 | ⌥⌘T | Fenster immer im Vordergrund |
 | ⌥⌘K | Sprachpaar tauschen |
@@ -81,7 +82,7 @@ Einzeltasten-Kürzel gelten nicht in Eingabefeldern und nicht mit Strg, Alt oder
 | Pfeil links / rechts | auf einer Lernkarte: nicht gewusst / gewusst |
 | Leertaste | auf einer Lernkarte: Antwort aufdecken |
 | L | zum neuesten Eintrag im Gespräch springen |
-| Esc | schließt die Partneransicht und „Zwei Personen (Tippen)“, sonst Stopp; schließt Dialoge immer |
+| Esc | schließt die Partneransicht und den „Gesprächsmodus (zwei Personen)“, sonst Stopp; schließt Dialoge immer |
 | Pfeil rechts / links | in der Partneransicht bei einer Kartenfolge vor / zurück |
 | Enter | im Textfeld „Tippen statt Sprechen“ übersetzen (mit Umschalt+Enter wird nicht abgeschickt) |
 | Pfeil links / rechts | in der Tab-Leiste (Sprechen, Satzbuch, Karten, Lernen): Bereich wechseln |
