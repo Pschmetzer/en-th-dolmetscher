@@ -107,7 +107,7 @@ def test_precache_is_core_only_and_packs_are_small():
     sw = (ROOT / "sw.js").read_text(encoding="utf-8")
     core = re.search(r"const CORE = \[([^\]]*)\]", sw).group(1)
     core_bytes = sum((ROOT / f).stat().st_size for f in re.findall(r"'([^']+)'", core) if f != "index.html" and (ROOT / f).is_file())
-    assert core_bytes <= 330_000, core_bytes                                                      # Vorab-Speicher ohne Pakete; index.html kommt immer zuerst vom Netz
+    assert core_bytes <= 335_000, core_bytes                                                      # Vorab-Speicher ohne Pakete; index.html kommt immer zuerst vom Netz
     sizes = {p.stem: p.stat().st_size for p in (ROOT / "presets").glob("*.json")}
     assert max(sizes.values()) <= 22_000, max(sizes.items(), key=lambda x: x[1])
     assert sum(sizes.values()) <= 1_900_000

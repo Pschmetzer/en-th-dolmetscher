@@ -1,0 +1,125 @@
+{
+  "id": "supermarket-grocery",
+  "names": {
+    "de": "Supermarkt und Lebensmittel",
+    "en": "Supermarket and groceries",
+    "th": "ซูเปอร์มาร์เก็ตและของกิน"
+  },
+  "style": "polite",
+  "note": {
+    "de": "In großen Supermärkten ist vieles auf Englisch beschriftet, in kleinen Läden oft nicht. Zutatenlisten sind meist nur auf Thai; bei Allergien fragen und das Personal den Satz lesen lassen. Frische Ware und Aktionspreise stehen am Regal, an der Kasse zählt der gescannte Preis. Beutel kosten teils extra. Siehe auch: Markt, Einkaufen. Thai-Sätze maschinell erstellt, nicht von Muttersprachlern geprüft.",
+    "en": "Big supermarkets label much in English, small shops often do not. Ingredient lists are usually Thai only; with an allergy, ask and let the staff read the sentence. Fresh goods and promotions are priced on the shelf; at the till the scanned price counts. Bags may cost extra. See also: Market, Shopping. Thai lines machine-made, not checked by native speakers."
+  },
+  "glossary": [
+    {
+      "en": "shopping basket",
+      "th": "ตะกร้า"
+    },
+    {
+      "en": "trolley",
+      "th": "รถเข็น"
+    },
+    {
+      "en": "checkout",
+      "th": "แคชเชียร์"
+    },
+    {
+      "en": "receipt",
+      "th": "ใบเสร็จ"
+    },
+    {
+      "en": "expiry date",
+      "th": "วันหมดอายุ"
+    },
+    {
+      "en": "discount",
+      "th": "ส่วนลด"
+    }
+  ],
+  "phrases": [
+    {
+      "en": "I am allergic to peanuts. Does this contain peanuts?",
+      "th": "แพ้ถั่วลิสง อันนี้มีถั่วลิสงไหม",
+      "critical": true
+    },
+    {
+      "en": "I am allergic to shellfish. Does this contain shellfish?",
+      "th": "แพ้อาหารทะเลที่มีเปลือก อันนี้มีส่วนผสมไหม",
+      "critical": true
+    },
+    {
+      "en": "Please call a doctor.",
+      "th": "ช่วยเรียกแพทย์หน่อย",
+      "critical": true
+    },
+    {
+      "en": "Someone has fainted. Please call an ambulance.",
+      "th": "มีคนเป็นลม ช่วยเรียกรถพยาบาลด้วย",
+      "critical": true
+    },
+    {
+      "en": "Where is the milk?",
+      "th": "นมอยู่ตรงไหน"
+    },
+    {
+      "en": "Where is the bottled water?",
+      "th": "น้ำดื่มอยู่ตรงไหน"
+    },
+    {
+      "en": "Where can I find rice?",
+      "th": "ข้าวสารอยู่ตรงไหน"
+    },
+    {
+      "en": "Do you have a shopping basket?",
+      "th": "มีตะกร้าไหม"
+    },
+    {
+      "en": "How much is this?",
+      "th": "อันนี้ราคาเท่าไหร่"
+    },
+    {
+      "en": "Is there a discount?",
+      "th": "มีส่วนลดไหม"
+    },
+    {
+      "en": "When does this expire?",
+      "th": "อันนี้หมดอายุเมื่อไหร่"
+    },
+    {
+      "en": "Is there a fresher one?",
+      "th": "มีของใหม่กว่านี้ไหม"
+    },
+    {
+      "en": "Is this vegetarian?",
+      "th": "อันนี้ไม่มีเนื้อสัตว์ใช่ไหม"
+    },
+    {
+      "en": "Please weigh this.",
+      "th": "ช่วยชั่งน้ำหนักให้หน่อย"
+    },
+    {
+      "en": "The shelf price is different from the till.",
+      "th": "ราคาบนชั้นไม่ตรงกับที่คิดเงิน"
+    },
+    {
+      "en": "I do not have a member card.",
+      "th": "ไม่มีบัตรสมาชิก"
+    },
+    {
+      "en": "I do not need a bag.",
+      "th": "ไม่รับถุง"
+    },
+    {
+      "en": "Can I pay by card?",
+      "th": "จ่ายด้วยบัตรได้ไหม"
+    },
+    {
+      "en": "Can I have a receipt?",
+      "th": "ขอใบเสร็จได้ไหม"
+    },
+    {
+      "en": "Could you heat this up?",
+      "th": "ช่วยอุ่นให้หน่อย"
+    }
+  ]
+}

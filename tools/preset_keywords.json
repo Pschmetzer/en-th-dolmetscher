@@ -1057,6 +1057,36 @@
     "พัสดุ",
     "คีย์การ์ด"
    ]
+  },
+  "supermarket-grocery": {
+   "de": [
+    "supermarkt",
+    "lebensmittel",
+    "einkaufen",
+    "kasse",
+    "mindesthaltbarkeit"
+   ],
+   "th": [
+    "ซูเปอร์มาร์เก็ต",
+    "ของกิน",
+    "แคชเชียร์",
+    "วันหมดอายุ"
+   ]
+  },
+  "public-toilet-hygiene": {
+   "de": [
+    "toilette",
+    "wc",
+    "klo",
+    "toilettenpapier",
+    "hygiene"
+   ],
+   "th": [
+    "ห้องน้ำ",
+    "ส้วม",
+    "กระดาษชำระ",
+    "สุขอนามัย"
+   ]
   }
  }
 }

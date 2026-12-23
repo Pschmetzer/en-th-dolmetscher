@@ -1,0 +1,125 @@
+{
+  "id": "public-toilet-hygiene",
+  "names": {
+    "de": "Toilette und Hygiene unterwegs",
+    "en": "Toilets and hygiene on the go",
+    "th": "ห้องน้ำและสุขอนามัยระหว่างเดินทาง"
+  },
+  "style": "polite",
+  "note": {
+    "de": "Öffentliche Toiletten kosten oft 3 bis 5 Baht; Münzen und eigenes Papier bereithalten. Neben der Toilette hängt meist ein Brauseschlauch, und in vielen Häusern kommt gebrauchtes Papier in den Eimer statt in die Toilette. In Cafés und Läden freundlich fragen. Siehe auch: Reise, Barrierefreiheit. Thai-Sätze maschinell erstellt, nicht von Muttersprachlern geprüft.",
+    "en": "Public toilets often cost 3 to 5 baht; keep coins and your own paper ready. A spray hose usually hangs beside the toilet, and in many buildings used paper goes in the bin, not the toilet. In cafés and shops, ask politely. See also: Travel, Accessibility. Thai lines machine-made, not checked by native speakers."
+  },
+  "glossary": [
+    {
+      "en": "toilet",
+      "th": "ห้องน้ำ"
+    },
+    {
+      "en": "toilet paper",
+      "th": "กระดาษชำระ"
+    },
+    {
+      "en": "soap",
+      "th": "สบู่"
+    },
+    {
+      "en": "sink",
+      "th": "อ่างล้างมือ"
+    },
+    {
+      "en": "bin",
+      "th": "ถังขยะ"
+    },
+    {
+      "en": "coins",
+      "th": "เหรียญ"
+    }
+  ],
+  "phrases": [
+    {
+      "en": "I have an upset stomach and need a toilet urgently.",
+      "th": "ท้องเสีย ต้องเข้าห้องน้ำด่วน",
+      "critical": true
+    },
+    {
+      "en": "I feel faint. I need to sit down.",
+      "th": "รู้สึกจะเป็นลม ขอนั่งหน่อย",
+      "critical": true
+    },
+    {
+      "en": "My child needs the toilet urgently.",
+      "th": "เด็กต้องเข้าห้องน้ำด่วน",
+      "critical": true
+    },
+    {
+      "en": "Please call a doctor.",
+      "th": "ช่วยเรียกแพทย์หน่อย",
+      "critical": true
+    },
+    {
+      "en": "Where is the toilet?",
+      "th": "ห้องน้ำอยู่ที่ไหน"
+    },
+    {
+      "en": "Where is the nearest toilet?",
+      "th": "ห้องน้ำที่ใกล้ที่สุดอยู่ตรงไหน"
+    },
+    {
+      "en": "May I use the toilet?",
+      "th": "ขอใช้ห้องน้ำได้ไหม"
+    },
+    {
+      "en": "Is the toilet for customers only?",
+      "th": "ห้องน้ำสำหรับลูกค้าเท่านั้นไหม"
+    },
+    {
+      "en": "If I buy something, may I use the toilet?",
+      "th": "ถ้าซื้อของ ขอใช้ห้องน้ำได้ไหม"
+    },
+    {
+      "en": "How much is the toilet?",
+      "th": "ค่าเข้าห้องน้ำเท่าไหร่"
+    },
+    {
+      "en": "Can you change this into coins?",
+      "th": "ช่วยแลกเป็นเหรียญได้ไหม"
+    },
+    {
+      "en": "There is no toilet paper.",
+      "th": "ไม่มีกระดาษชำระ"
+    },
+    {
+      "en": "Could I have some toilet paper?",
+      "th": "ขอกระดาษชำระหน่อย"
+    },
+    {
+      "en": "There is no soap.",
+      "th": "ไม่มีสบู่ล้างมือ"
+    },
+    {
+      "en": "There is no water.",
+      "th": "น้ำไม่ไหล"
+    },
+    {
+      "en": "The toilet is blocked.",
+      "th": "ส้วมตัน"
+    },
+    {
+      "en": "Where do I put the used paper?",
+      "th": "ทิ้งกระดาษที่ใช้แล้วตรงไหน"
+    },
+    {
+      "en": "Where can I wash my hands?",
+      "th": "ล้างมือได้ที่ไหน"
+    },
+    {
+      "en": "Is there a baby changing table?",
+      "th": "มีที่เปลี่ยนผ้าอ้อมไหม"
+    },
+    {
+      "en": "Is there an accessible toilet?",
+      "th": "มีห้องน้ำสำหรับผู้พิการไหม"
+    }
+  ]
+}
