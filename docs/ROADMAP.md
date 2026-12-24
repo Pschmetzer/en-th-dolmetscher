@@ -30,7 +30,7 @@
 
 - Automatische Erkennung des Sprechers (bisher tippt man die Seite an).
 - Konversationsmodus wie auf dem iPhone. Status: PR [dc-task:0337641917] – Mikrofon je Hälfte und Antwortkarten; offen: Erprobung in Safari auf dem iPhone. Vorher da: Notrufnummern (`tel:`) für über 40 Themen, Allergie- und Notfallkarte, Ja/Nein und weitere Kurzantworten (bei Thai im Paar).
-- Aussprachehilfe (Umschrift): die Pakete haben noch keine geprüfte Umschrift; eine maschinelle wäre bei Thai oft falsch.
+- ~~Aussprachehilfe (Umschrift): die Pakete haben noch keine geprüfte Umschrift; eine maschinelle wäre bei Thai oft falsch.~~ [rejected: nicht baubar, solange keine Muttersprachler die Umschrift prüfen; eine maschinelle Umschrift wäre bei Thai (Töne, Vokallänge) oft falsch und würde die Lücke aus [MUTTERSPRACHLER.md](MUTTERSPRACHLER.md) vergrößern] [dc-task:2521872518]
 - Browser-Test mit Playwright und axe in der CI (läuft bei Änderungen an der Seite). Status: PR [dc-task:4013541121] – WebKit-Job emuliert ein iPhone (`DEVICE`). Offen: der Job muss in der CI laufen; echtes Safari auf dem iPhone.
 - Smoke-Test der veröffentlichten Seite: läuft seit Runde 23 (`tools/pages_smoke.py`, seit Runde 24 auch mit Abgleich der Paketliste im Service Worker). Status: PR [dc-task:3379092453] – `_headers` (CSP als Header plus `frame-ancestors`, für Netlify/Cloudflare Pages; GitHub Pages kann keine Header setzen), `pages_smoke.py --require-header` prüft den Header, und die Browser-Tests laufen mit `BROWSER=webkit` als eigener, nicht blockierender Job. Offen: Der WebKit-Job lief noch nicht in der CI; ein Host, der `_headers` liest, und echtes Safari auf dem iPhone.
 
