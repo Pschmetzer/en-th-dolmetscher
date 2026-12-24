@@ -28,7 +28,7 @@
 
 ## Browser (Web Lite)
 
-- Automatische Erkennung des Sprechers (bisher tippt man die Seite an).
+- ~~Automatische Erkennung des Sprechers (bisher tippt man die Seite an).~~ [rejected: nicht baubar im Browser; die Web Speech API liefert weder Sprecher-Kennung noch verlässliche Sprach-Erkennung, und eine eigene Sprechertrennung bräuchte Modelle, die „Web Lite“ ohne Installation und ohne Server bewusst nicht lädt; ein falsch erkannter Sprecher würde die Übersetzung in die falsche Richtung schicken. Die Mac-App trennt Sprecher über Stimmprofile (`profiles.py`)] [dc-task:2688110843]
 - Konversationsmodus wie auf dem iPhone. Status: PR [dc-task:0337641917] – Mikrofon je Hälfte und Antwortkarten; offen: Erprobung in Safari auf dem iPhone. Vorher da: Notrufnummern (`tel:`) für über 40 Themen, Allergie- und Notfallkarte, Ja/Nein und weitere Kurzantworten (bei Thai im Paar).
 - ~~Aussprachehilfe (Umschrift): die Pakete haben noch keine geprüfte Umschrift; eine maschinelle wäre bei Thai oft falsch.~~ [rejected: nicht baubar, solange keine Muttersprachler die Umschrift prüfen; eine maschinelle Umschrift wäre bei Thai (Töne, Vokallänge) oft falsch und würde die Lücke aus [MUTTERSPRACHLER.md](MUTTERSPRACHLER.md) vergrößern] [dc-task:2521872518]
 - Browser-Test mit Playwright und axe in der CI (läuft bei Änderungen an der Seite). Status: PR [dc-task:4013541121] – WebKit-Job emuliert ein iPhone (`DEVICE`). Offen: der Job muss in der CI laufen; echtes Safari auf dem iPhone.
