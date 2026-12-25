@@ -19,7 +19,7 @@ Tastaturklicks und drei Fremdsprachen (Deutsch, Japanisch, Spanisch über `say`)
 Mit `run_bench.py --negatives` misst der Lauf zusätzlich `false_accept` (fälschlich übersetzt) und die
 `dropped`-Codes; so werden Floskel-, Halluzinations- und Sprachfilter (`MIN_LANG_P`, `MIN_LOGPROB`) messbar.
 
-Die Fälle stehen in `cases.json`; die Tags `num`, `digits`, `time`, `clock` und `phone` markieren Zahlen, Uhrzeiten und Telefonnummern (th43 bis th48, en21 bis en26; Messung mit `--only` und der ID). Die Baseline in `bench/results/` enthält diese Fälle noch nicht und ist bei der nächsten Messung auf `main` zu erneuern. Thai wird mit der Stimme „Kanya“ erzeugt, Englisch mit „Samantha“. Als ffmpeg wird `DOLMETSCHER_FFMPEG` genommen, sonst das ffmpeg im PATH, sonst `/opt/homebrew/bin/ffmpeg` bzw. `/usr/local/bin/ffmpeg` (Intel). `bench/audio/` wird nicht eingecheckt.
+Die Fälle stehen in `cases.json`; die Tags `num`, `digits`, `time`, `clock` und `phone` markieren Zahlen, Uhrzeiten und Telefonnummern (th43 bis th48, en21 bis en26; nur diese messen: `--cases th43,en21`, `--only` wählt nur die Sprache `th` oder `en`). Die Baseline in `bench/results/` enthält diese Fälle noch nicht und ist bei der nächsten Messung auf `main` zu erneuern (Befehle unter „3. Vergleichen“). Thai wird mit der Stimme „Kanya“ erzeugt, Englisch mit „Samantha“. Als ffmpeg wird `DOLMETSCHER_FFMPEG` genommen, sonst das ffmpeg im PATH, sonst `/opt/homebrew/bin/ffmpeg` bzw. `/usr/local/bin/ffmpeg` (Intel). `bench/audio/` wird nicht eingecheckt.
 
 ## Zeitbudget (Latenz-Regression)
 
@@ -66,6 +66,16 @@ Der Vergleich zeigt für jede Kennzahl alt → neu mit der Differenz, außerdem 
 
 Baseline erneuern: wenn sich ein Modell (Name oder `MODEL_REVISIONS` in `dolmetscher.py`), die Metrik oder `cases.json` ändert, die Baseline auf `main` neu messen (`--repeat 3`, Rechner sonst ruhig) und mit dem Grund im Commit ersetzen. `--model best` und Apple-STT haben noch keine eigene Baseline.
 
+So geht das auf dem Mac, auf dem die Baseline gelten soll (Apple Silicon, Stimmen Kanya und Samantha), in einem sauberen Stand von `main`:
+
+```sh
+"$PY" bench/make_audio.py
+"$PY" bench/run_bench.py --model medium --device cpu --repeat 3 --json-out bench/results/baseline_main.json
+"$PY" bench/latency_budget.py bench/results/baseline_main.json
+```
+
+Liegen eigene Aufnahmen in `bench/audio/real/`, den Ordner vorher beiseitelegen: sonst mischen sie sich in die synthetische Baseline. Danach Datum und Commit im ersten Absatz dieses Abschnitts nachführen.
+
 Die Regressionsprüfung (`--fail-above`) wertet Erkennung und Zeit der Erkennung (`stt_mean_s`), nicht
 `total_*` (enthält die Netz-Übersetzung). Eine Verschlechterung zählt erst ab einer absoluten Mindestabweichung
 (`MIN_ABS`, z. B. 1 Prozentpunkt Fehlerrate, 2 verworfene Sätze); bei Basiswert 0 gilt nur diese Schwelle. Bei weniger
@@ -79,7 +89,7 @@ Regressionsprüfung: Der Benchmark braucht Modelle, `say` und Netz und läuft de
 
 Was die Zahlen aussagen und was nicht:
 
-- Alle Fälle sind **synthetisch** (macOS `say`, je eine Stimme: Kanya für Thai, Samantha für Englisch), 28 Thai- und 14 Englisch-Fälle, ohne Raumhall. Fehlerraten und Prozentangaben (auch „~30 % weniger Fehler“ im README) gelten nur für diese Stimmen, nicht allgemein für echte Sprecher.
+- Alle Fälle sind **synthetisch** (macOS `say`, je eine Stimme: Kanya für Thai, Samantha für Englisch), 37 Thai- und 26 Englisch-Fälle (die Baseline vom 12.11.2026 deckt davon 42 ab), ohne Raumhall. Fehlerraten und Prozentangaben (auch „~30 % weniger Fehler“ im README) gelten nur für diese Stimmen, nicht allgemein für echte Sprecher.
 - Die Zeiten sind Einzelläufe auf einem Rechner (`meta` im JSON) und hängen von Gerät, Last und Cache ab. `total_*_s` misst ab Übergabe der ganzen Datei, nicht die Alltagslatenz am Mikrofon; die misst `bench/e2e.py` (Median/p90 bis Übersetzung und erstem Ton).
 - `run_bench.py` bewertet die Übersetzung nicht („Überlapp“ ist kein Qualitätsmaß). Dafür gibt es
   `run_translate.py` (unten).
