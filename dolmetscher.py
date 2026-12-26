@@ -1678,6 +1678,7 @@ def reset_net_backoff():
             v.update(until=0.0, fails=0)
         _OFFLINE["until"] = 0.0
     _PRE_SENT.clear()
+    VOICE_MISS.clear()
 
 
 def _retry_after(e, default=30.0):
@@ -5345,6 +5346,15 @@ def adaptive_race(base, samples, min_samples=8):
 
 
 TTS_RACE = 1.4                         # s: kommt die Neural-Stimme nicht, spricht die vorbereitete macOS-Stimme
+VOICE_MISS = {}                        # Neural-Stimme -> (Sätze in Folge ohne Ton, Zeitpunkt des letzten)
+VOICE_RETRY = 120                      # s: danach bekommt eine stumme Stimme wieder einmal die volle Frist
+
+
+def voice_silent(voice):
+    """Blieb diese Neural-Stimme zuletzt zweimal in Folge stumm (Ausfall beim Anbieter)? Dann spricht die Ersatzstimme,
+    sobald sie bereit ist, statt bei jedem Satz erst die ganze Frist abzuwarten."""
+    n, t = VOICE_MISS.get(voice, (0, 0.0))
+    return n >= 2 and time.monotonic() - t < VOICE_RETRY
 
 
 class StreamQueue(queue.Queue):
@@ -5919,7 +5929,7 @@ class Speaker:
             except Exception as e:
                 log({"tts": "vorab-fehler", "err": _errtxt(e)})
             if TTS_RACE > 0 and stream is not None and stream.cached is None:
-                local = self._local_voice(s, lang, boost, stream.audio)
+                local = self._local_voice(s, lang, boost, None if voice_silent(key[0]) else stream.audio)
         elif eng.tts == "say" and not eng.mute:           # --tts say: Teilsätze vorab rendern (keine Pausen dazwischen)
             local = self._local_voice(s, lang, boost, None)
         return stream, local
@@ -6606,19 +6616,24 @@ class Engine:
                 began["v"] = True
                 if on_start:
                     on_start(first_s)
+            voice = stream.voice if stream else None
             try:
                 if stream is None:
-                    stream = EdgeStream(text, self.voice_for(lang), f"{_clamp_rate(5 + self.rate + boost):+d}%")
+                    voice = self.voice_for(lang)
+                    stream = EdgeStream(text, voice, f"{_clamp_rate(5 + self.rate + boost):+d}%")
                 race = None
                 if local and TTS_RACE > 0:      # offline gemerkt: nur kurz probieren, dann gleich lokal
                     race = (adaptive_race(TTS_RACE, EDGE_FIRST) if NET.get("tts", True)
                             else min(TTS_RACE, TTS_OFFLINE_PROBE))
+                    if voice_silent(voice) and local.ready_path(race, cancelled):
+                        race = 0.05             # Neural nur noch, wenn ihr Ton schon da ist
                 st = edge_play(stream, self.volume, on_start_part, cancelled, deadline=race)
                 if "first_chunk_s" in st and not st.get("cached"):
                     # nur eine echte Antwort des Servers beweist „online“ (Cache-Satz und Abbruch vor dem ersten Ton
                     # nicht: sonst verschwindet offline die Ersatzstimmen-Anzeige, TTS_RACE wartet voll)
                     net_state("tts", True)
                     _tts_fallback_end()
+                    VOICE_MISS.pop(voice, None)
                     if isinstance(st.get("first_chunk_s"), (int, float)):
                         EDGE_FIRST.append(float(st["first_chunk_s"]))
                 log({"tts": "edge", "voice": stream.voice, **st, "secs": round(time.time() - t, 2)})
@@ -6632,6 +6647,8 @@ class Engine:
                 # bloß zu langsam (Frist ohne Fehler) zählt nicht
                 if is_offline_error(e) or (not local and not isinstance(e, OSError)):   # OSError: Player/Temp
                     net_state("tts", False)
+                elif local and not voice_silent(voice):       # kurze Proben verlängern den Ausfall nicht
+                    VOICE_MISS[voice] = (VOICE_MISS.get(voice, (0, 0.0))[0] + 1, time.monotonic())
             if local:                            # Wettlauf verloren: vorbereitete macOS-Stimme sofort
                 path = local.ready_path(cancelled=cancelled)
                 if path and not (cancelled and cancelled()):
