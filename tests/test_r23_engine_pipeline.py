@@ -171,7 +171,10 @@ def test_pretranslate_never_in_private_mode_or_with_claude(monkeypatch):
     assert eng._pretranslate("hello there", "en") is False and d.pretranslate("hello there", "en", "de") is False
     monkeypatch.setitem(d.PRIVATE, "on", False)
     monkeypatch.setitem(d.LLM, "on", True)                        # Claude: halbfertige Fassungen nicht an Google
+    monkeypatch.setattr(d, "llm_available", lambda: True)
     assert eng._pretranslate("hello there", "en") is False and not sub
+    monkeypatch.setattr(d, "llm_available", lambda: False)         # an, aber ohne Schlüssel: Google übersetzt ohnehin
+    assert eng._pretranslate("hello there", "en") is True and len(sub) == 1
 
 
 def test_hedge_google_runs_on_its_own_pool():

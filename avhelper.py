@@ -13,7 +13,7 @@ FFmpeg mit (avfoundation-Eingang, audiotoolbox-Ausgang, Filter) – Homebrew ist
 
 Fehler gehen als Klartext nach stderr (die Engine klassifiziert sie wie früher ffmpeg-Meldungen).
 """
-import argparse, json, math, os, re, signal, sys, time
+import argparse, itertools, json, math, os, re, signal, sys, time
 
 
 
@@ -317,6 +317,39 @@ def _mux_frame(av, np, r, vol, rate, ost, out):
         out.mux(p)
 
 
+QUIET = 0.003                                   # Spitze (~ -50 dBFS), unter der ein Block als Stille gilt
+TAIL_S = 0.2                                    # s Stille am Ende behalten, damit der letzte Laut ausklingt
+
+
+def trim_silence(frames):
+    """Stille vor dem ersten und nach dem letzten Ton weglassen (die Neural-Stimmen liefern 0,2 s davor und 0,8 s
+    dahinter mit; so lange wäre das Mikrofon gesperrt). Pausen im Satz bleiben."""
+    held, began = [], False
+    for f in frames:
+        loud = float(abs(f.to_ndarray()).max()) >= QUIET
+        held = held + [f] if loud or began else [f]     # vor dem ersten Ton genau einen Block Vorlauf (leiser Anlaut)
+        if loud:
+            yield from held
+            held, began = [], True
+    left = TAIL_S if began else 0.0
+    for f in held:
+        if left <= 0:
+            return
+        yield f
+        left -= f.samples / f.sample_rate
+
+
+def _mono(av, inp, ist):
+    """Dekodierte Blöcke als float mono, samt Rest des Resamplers (sonst fehlen die letzten Millisekunden)."""
+    rs = None
+    for fr in _frames(av, inp, ist):
+        rs = rs or av.AudioResampler(format="flt", layout="mono", rate=fr.sample_rate or 24000)
+        fr.pts = None
+        yield from rs.resample(fr)
+    if rs is not None:
+        yield from rs.resample(None)
+
+
 def play(a):
     av = _av()                                  # vorab laden: als Bereitschaftsprozess wartet er erst hier
     dev = getattr(a, "device", None)
@@ -342,32 +375,27 @@ def play(a):
             sys.exit(f"cannot decode mp3: {e}")
     if not inp.streams.audio:
         sys.exit("no audio stream")
-    ist = inp.streams.audio[0]
-    out, ost, rs = None, None, None
     vol = max(0.0, min(2.0, a.volume))
     import numpy as np
-    for fr in _frames(av, inp, ist):
-        if out is None:
-            rate = fr.sample_rate or 24000
-            opts = {"audio_device_index": idx} if idx is not None else {}
-            try:
-                out = av.open("", "w", format="audiotoolbox", options=opts)
-            except Exception:
-                if not opts:
-                    raise
-                print(f"output device failed: {dev}", file=sys.stderr, flush=True)
-                out = av.open("", "w", format="audiotoolbox")   # Gerät weg: lieber Standard als stumm
-            ost = out.add_stream("pcm_f32le", rate=rate, layout="mono")
-            rs = av.AudioResampler(format="flt", layout="mono", rate=rate)
-        fr.pts = None
-        for r in rs.resample(fr):
-            _mux_frame(av, np, r, vol, rate, ost, out)
-    if out is not None:
-        for r in rs.resample(None):                 # Rest des Resamplers: sonst fehlen die letzten Millisekunden
-            _mux_frame(av, np, r, vol, rate, ost, out)
-        for p in ost.encode(None):
-            out.mux(p)
-        out.close()                             # wartet, bis der Ton zu Ende gespielt ist
+    blocks = _mono(av, inp, inp.streams.audio[0])
+    first = next(blocks, None)
+    if first is None:
+        return
+    rate = first.sample_rate
+    opts = {"audio_device_index": idx} if idx is not None else {}
+    try:
+        out = av.open("", "w", format="audiotoolbox", options=opts)
+    except Exception:
+        if not opts:
+            raise
+        print(f"output device failed: {dev}", file=sys.stderr, flush=True)
+        out = av.open("", "w", format="audiotoolbox")   # Gerät weg: lieber Standard als stumm
+    ost = out.add_stream("pcm_f32le", rate=rate, layout="mono")
+    for r in trim_silence(itertools.chain([first], blocks)):
+        _mux_frame(av, np, r, vol, rate, ost, out)
+    for p in ost.encode(None):
+        out.mux(p)
+    out.close()                                 # wartet, bis der Ton zu Ende gespielt ist
 
 
 _DEV_RX = re.compile(r"\[(\d+)\]\s+(.+)$")

@@ -314,8 +314,10 @@ Neu:
   (etwa alle 2 s, nur wenn die Engine nicht ausgelastet ist). Die App zeigt ihn in der Platzhalter-Blase.
   **Standard aus** (`--partial` schaltet ein): Die Engine hat nur einen Arbeits-Thread, ein Teiltext
   kann die eigentliche Erkennung um bis zu ~0,5 s verzögern.
-- Vorab-Erkennung (`--no-pre` schaltet aus): nach 0,35 s Pause wird schon erkannt; ist die Äußerung
+- Vorab-Erkennung (`--no-pre` schaltet aus): nach 0,2 s Pause wird schon erkannt; ist die Äußerung
   bei der vollen Pause unverändert, wird das Ergebnis wiederverwendet. Die Erkennung selbst ändert sich nicht.
+  Übersetzt nicht Claude, werden gleich danach auch die Übersetzung und der Anfang der Neural-Stimme angefordert;
+  der fertige Satz übernimmt beides, wenn der Text gleich geblieben ist (nicht im Privatmodus).
 - Danach kommen wie bisher `thinking` → `utt`/`dropped` mit derselben `id`.
 
 ### Latenz
@@ -353,14 +355,21 @@ Am Protokoll ändert sich nichts (keine neuen Ereignisse oder Felder). Verhalten
   Übersetzung da ist. Erster Ton gemessen nach ~0,12 s statt ~0,5 s. Verbindungen älter als 20 s werden
   nicht mehr benutzt; schlägt eine fehl, wird einmal frisch geöffnet. Ändern sich die Interna von edge-tts,
   läuft automatisch der alte Weg (`edge_tts.Communicate`). Im Log: `tts … "pooled": true`.
+  Für Thai-Stimmen gehen gleich zwei Anfragen hinaus, die schnellere zählt (sie brauchen für neue Texte 0,3–1,3 s).
+- **Stille der Neural-Stimme:** Beim Abspielen entfallen die Stille vor dem ersten Ton (~0,2 s) und nach dem letzten
+  (~0,8 s, davon bleiben 0,2 s); so lange war das Mikrofon zusätzlich gesperrt. Pausen im Satz bleiben.
 - **Überholte Vorab-Erkennung:** Wurde nach der kurzen Pause weitergesprochen, wird eine noch wartende
   Vorab-Erkennung übersprungen (Log `pre … "skipped": "überholt"`), statt den Arbeits-Thread zu blockieren.
 - **`--model best`** lädt large-v3-turbo als Hauptmodell (Englisch, Rückfall, zweite Lesart) und kein
-  zusätzliches medium mehr; small und das Thai-Modell laden gleichzeitig. Start gemessen 8–10 s statt 14–19 s,
-  ~0,45 GB weniger Speicher.
-- **Zweite Sprachprüfung:** Würde ein Satz als „weder Englisch noch Thai“ verworfen, obwohl Englisch oder
-  Thai mindestens 5 % haben und die fremde Sprache unter 85 % liegt (typisch: Englisch mit Akzent, vom kleinen
-  Modell für Deutsch/Spanisch gehalten), entscheidet das Hauptmodell. Log: `second_look`, `times.detect2`.
+  zusätzliches medium mehr (~0,45 GB weniger Speicher). Alle drei Modelle laden gleichzeitig; bereit gemessen nach
+  3,3 s statt 6,9 s (M4 Pro, Modelle schon auf der Platte).
+- **Zweite Sprachprüfung:** Ist sich das kleine Modell nicht sicher, entscheidet das Hauptmodell (Log: `second_look`,
+  `times.detect2`). Nicht sicher heißt: Englisch und Thai haben zusammen unter 50 %; liegt Thai vorn, reichen 35 %,
+  solange Englisch unter 10 % bleibt. Voraussetzung: Englisch oder Thai haben mindestens 5 % und die vorderste Sprache
+  liegt unter 85 % (typisch: Englisch mit Akzent, vom kleinen Modell für Deutsch/Spanisch gehalten).
+  Klingt der Satz nach einer europäischen Sprache, entscheidet es immer: Gibt es Englisch dabei noch mindestens 4 %,
+  gilt der Satz als Englisch mit starkem Akzent (Log: `accent`); bei echtem Deutsch, Spanisch, Französisch sind es
+  höchstens 1 %, solche Sätze bleiben verworfen.
 
 ## Beenden, Handshake, Härtung (Branch feat/verbesserungen-rundum, Engine-Seite)
 
@@ -592,6 +601,8 @@ App-Pipe nicht schnell genug abnahm, siehe Log).
   Befehl mehr (früher „lauter“).
 - **Schnellsätze, „Nochmal sprechen“, „repeat“ und Befehlsantworten** werden im Aufhol-Modus `skip` nie mehr
   übersprungen; ein ausdrücklich ausgelöster Notfall-Satz geht nicht verloren.
+- **Begrüßungsschleife:** Aus Rauschen, Husten oder Musik macht das Thai-Modell gern „สวัสดีครับสวัสดีครับ…“; ab der dritten
+  (oder einer abgeschnittenen) Begrüßung am Stück gilt das als Halluzination und wird verworfen.
 - **Neuerkennung `reassign`:** gleiche Schutzfilter wie bei Äußerungen (Halluzination, Floskel, Wiederholung),
   Höflichkeitsform des Profils; der Stimmabdruck wird erst nachgeführt, wenn etwas erkannt wurde.
 - **Ungültige Stimme** (`voice_*`) behält die bisherige Wahl (nur `error` `voice_unknown`); Preset-Stimmen, die

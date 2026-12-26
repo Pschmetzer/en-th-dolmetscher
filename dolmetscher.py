@@ -38,11 +38,29 @@ from thaiparticles import (_TH_FEMALE, _TH_KA, _TH_KRUB, _TH_MALE, _TH_Q_END, _T
 WhisperModel = None
 
 
+# Whisper rechnet sonst für jeden Satz das volle 30-s-Fenster, auch für 2 s Sprache. Gemessen (M4 Pro/MPS, 100
+# schwierige Aufnahmen, 26.12.2026): ab 12 s praktisch gleiche Fehlerrate bei weniger als halber Zeit; 7 s
+# erzeugen Wiederholungsschleifen.
+WIN_MIN = 1200                    # Mel-Frames (10 ms) mindestens
+WIN_PAD, WIN_STEP = 100, 200      # Stille hinter der Sprache; Raster, damit wenige Größen vorkommen
+
+
+def trim_window(features):
+    """Null-Polsterung am Ende (pad_or_trim auf 30 s) kürzen; echte Mel-Frames sind nie durchgehend 0."""
+    used = np.flatnonzero(features.any(axis=tuple(range(features.ndim - 1))))
+    n = int(used[-1]) + 1 + WIN_PAD if used.size else 0
+    return features[..., :max(WIN_MIN, -(-n // WIN_STEP) * WIN_STEP)]
+
+
 def _whisper_cls():
     global WhisperModel
     if WhisperModel is None:
         from faster_whisper import WhisperModel as _WM
-        WhisperModel = _WM
+
+        class _ShortWindow(_WM):
+            def encode(self, features):          # einziger Weg zum Encoder: Erkennung und Sprachbestimmung
+                return super().encode(trim_window(features))
+        WhisperModel = _ShortWindow
     return WhisperModel
 
 SR = 16000
@@ -54,6 +72,10 @@ MIN_LANG_P = 0.35                 # en+th zusammen mindestens so wahrscheinlich,
 # zweite Sprachprüfung (großes Modell) nur, wenn en oder th wenigstens so wahrscheinlich
 SECOND_LOOK_MIN = 0.05
 SECOND_LOOK_TOP = 0.85            # … und die fremde Sprache nicht schon so sicher ist
+# Englisch mit starkem Akzent (Deutsch …): das große Modell gibt Englisch dann noch 4–50 %, bei echter Fremdsprache
+# höchstens 1 % (gemessen 26.12.2026: 62 Aufnahmen mit Akzent, 22 in Fremdsprachen)
+ACCENT_EN_P = 0.04
+ACCENT_LANGS = frozenset("de nl sv da no fr es it pt pl ru cs fi hu tr".split())
 # unsicherere Transkripte gelten als Rauschen/Halluzination: MIN_LOGPROB je Sprache (Sprachtabelle LANGS)
 SENSITIVITY = {"low": (0.55, 0.35), "normal": (0.4, 0.25), "high": (0.3, 0.18)}   # VAD START, KEEP
 VAD = {"start": 0.4, "keep": 0.25}
@@ -3137,6 +3159,9 @@ def _translate(text, src, dst, history=(), alts=(), polite="krub", meta=None):
     use_llm = (LLM["on"] and time.monotonic() >= LLM["skip_until"] and llm_available() and not llm_over_budget()
                and _llm_gate())
     key = _cache_key(text, src, dst, use_llm, polite)
+    running = None if use_llm else _PRE_RUN.get(key)
+    if running is not None:                     # dieselbe Anfrage läuft schon vorab: abwarten statt doppelt fragen
+        running.wait(PRE_JOIN_S)
     hit = None if (use_llm and history) else _cache_get(key)   # mit Verlauf ist der Kontext jedes Mal anders
     if hit is not None:
         if use_llm:
@@ -4311,6 +4336,15 @@ def apply_profile_prior(probs, pe, pt, plang, pair=None):
     return pe, pt
 
 
+def accent_of(p):
+    """Englisch mit starkem Akzent? p: Wahrscheinlichkeiten des großen Modells. -> vermeintliche Sprache oder None."""
+    top = max(p, key=p.get, default=None)
+    if ("en" in PAIR and top in ACCENT_LANGS | {"en"} and p.get("en", 0.0) >= ACCENT_EN_P
+            and p.get(other_lang("en"), 0.0) < 0.02):
+        return top
+    return None
+
+
 def neither_pair_lang(pe, pt, role=None):
     """Verwerfen als „weder A noch B“? Nicht bei sicher erkannter eigener Stimme (role "me"): Akzent
     drückt dort oft die Spracherkennung, die Sprache steht über die Rolle ohnehin fest. "other" heißt nur
@@ -4579,6 +4613,11 @@ def normalize(audio, target_rms=0.06, max_gain=10.0, peak=0.95, min_rms=0.003, f
     return np.clip(audio * g, -1.0, 1.0).astype(audio.dtype, copy=False), pk
 
 
+def speak_parts(text, lang):
+    """Übersetzung -> Teilsätze, wie sie nacheinander vorgelesen werden."""
+    return [p for p in chunk_long(split_sentences(apply_pronounce(speak_form(text, lang)), lang), lang) if speakable(p)]
+
+
 def split_sentences(s, lang, min_len=None):
     """Lange Ausgaben satzweise vorlesen: der erste Satz klingt früher, der Rest wird vorab geladen.
     Runde 23: ohne `min_len` gilt je Sprache SPLIT_MIN_LEN (Thai früher teilen), sonst 60."""
@@ -4627,11 +4666,23 @@ def max_cps(lang):
     return max(MAX_CPS.get(sc, MAX_CPS_DEFAULT) for sc in v["script"])
 
 
+def greeting_loop(text):
+    """Aus Rauschen, Husten oder Musik macht das Thai-Modell „(ขอบคุณที่ติดตาม)สวัสดีครับสวัสดีครับสวัสดี“, an der
+    Token-Grenze abgeschnitten. Zwei ganze Begrüßungen (zwei Personen) sind echt, ab der dritten eine Schleife."""
+    s, lead = re.subn(r"^ขอบคุณที่(?:ติดตาม|รับชม)(?:ชม)?(?:ครับ|ค่ะ|คะ)?", "", re.sub(r"\s", "", text or ""))
+    for g in ("สวัสดีครับ", "สวัสดีค่ะ"):
+        n = s.count(g)
+        rest = s[n * len(g):]
+        if n + lead >= 2 and s.startswith(g * n) and g.startswith(rest) and (rest or n + lead > 2):
+            return True
+    return False
+
+
 def looks_hallucinated(text, dur, segs, lang=None):
     """Typische Whisper-Halluzination: Wiederholungsschleife oder unmöglich viele Zeichen pro Sekunde."""
     segs = list(segs)                        # Generator: zweimal durchlaufen wäre beim zweiten Mal leer
     loop, silent = segment_flags(segs)
-    if loop:
+    if loop or greeting_loop(text):
         return "wiederholung"
     chars = len(re.sub(r"\s", "", text))
     if isinstance(dur, (int, float)) and dur > 0 and chars / dur > max_cps(lang):
@@ -4838,6 +4889,7 @@ class Player:
 
 PLAYER = Player()
 HEARING = threading.Event()            # Mikrofon-Thread: gerade läuft eine Äußerung
+ONSET = {"t": 0.0}                     # letzter Sprechbeginn; ob es Sprache oder ein Klick ist, zeigt HEAR_MIN_S
 BARGE_IN = False
 DEBUG = bool(os.environ.get("DOLMETSCHER_DEBUG"))
 
@@ -4859,7 +4911,7 @@ def wait_quiet(limit=None, cancelled=None):
     quiet_since = None if HEARING.is_set() else t
     while time.time() - t < limit and not BARGE_IN and not (cancelled and cancelled()):
         now = time.time()
-        if HEARING.is_set():
+        if HEARING.is_set() or now - ONSET["t"] < HEAR_MIN_S + 0.1:
             quiet_since = None
         elif quiet_since is None:
             quiet_since = now
@@ -5320,7 +5372,9 @@ class EdgeStream:
             self.audio.set()
             self.qs, self.hedged = [q], True      # kein zweiter Versuch nötig
         else:
-            self.qs = [self._request()]
+            # Thai-Stimmen brauchen für neue Texte 0,3–1,3 s bis zum ersten Ton und schwanken stark: gleich zwei
+            # Anfragen, die schnellere zählt (gemessen 26.12.2026: Median 0,95 -> 0,64 s).
+            self.qs = [self._request() for _ in range(2 if voice.startswith("th-") else 1)]
 
     def _request(self):
         import asyncio, edge_tts
@@ -5398,7 +5452,7 @@ class EdgeStream:
                         if other is not cand:
                             other.lost = True
                     return x, cand
-            if not self.hedged and (not self.qs or time.time() - self.t0 > HEDGE):
+            if not self.hedged and (not self.qs or (len(self.qs) < 2 and time.time() - self.t0 > HEDGE)):
                 self.qs.append(self._request())     # zweiter Versuch: nach HEDGE s oder sofort bei Fehler
                 self.hedged = True
             if not self.qs:
@@ -5820,6 +5874,24 @@ class Speaker:
         threading.Thread(target=self._loop, name="speaker", daemon=True).start()
 
     PRESTART = 2                       # so viele Teilsätze je Ausgabe schon beim Einreihen anfragen
+    ahead = None                       # vorab angeforderte Stimme (EdgeStream) des Satzes, der gerade zu Ende geht
+
+    def prefetch(self, text, lang):
+        """Erste Teilphrase einer Vorab-Übersetzung schon vertonen; _prepare übernimmt sie bei gleichem Text."""
+        eng, parts = self.eng, speak_parts(text, lang)
+        if eng.tts != "edge" or eng.mute or not parts:
+            return
+        key = self._voice_key(parts[0], lang, self.boost(self.pending()))
+        with self.cond:                         # nicht zugleich mit der Übernahme in _prepare
+            old = self.ahead
+            if old is not None and old.key == key:
+                return
+            self.ahead = EdgeStream(key[2], key[0], key[1])
+        if old is not None:
+            old.cancel()                        # überholte Fassung: es wurde weitergesprochen
+
+    def _voice_key(self, s, lang, boost):
+        return self.eng.voice_for(lang), f"{_clamp_rate(5 + self.eng.rate + boost):+d}%", s
 
     def pending(self):
         with self.cond:
@@ -5831,7 +5903,12 @@ class Speaker:
         stream, local = None, None
         if eng.tts == "edge" and not eng.mute:
             try:
-                stream = EdgeStream(s, eng.voice_for(lang), f"{_clamp_rate(5 + eng.rate + boost):+d}%")
+                key = self._voice_key(s, lang, boost)
+                with self.cond:
+                    if self.ahead is not None and self.ahead.key == key:
+                        stream, self.ahead = self.ahead, None
+                if stream is None:
+                    stream = EdgeStream(key[2], key[0], key[1])
             except Exception as e:
                 log({"tts": "vorab-fehler", "err": _errtxt(e)})
             if TTS_RACE > 0 and stream is not None and stream.cached is None:
@@ -5867,8 +5944,7 @@ class Speaker:
             boost = self.boost(behind, slow)
             # bei großem Rückstand wird diese Ausgabe evtl. gleich übersprungen: dann kein Vorab-Laden (2 Streams + say)
             prefetch = pin or CATCH_UP["mode"] != "skip" or behind < self.SKIP_AT - 1
-            sentences = chunk_long(split_sentences(apply_pronounce(speak_form(text, lang)), lang), lang)
-            for i, s in enumerate(p for p in sentences if speakable(p)):
+            for i, s in enumerate(speak_parts(text, lang)):
                 # Nur die ersten Teile sofort anfragen; die übrigen erst, wenn der vorige zu spielen
                 # beginnt (sonst viele Websockets + say-Prozesse gleichzeitig, mitten in der Erkennung).
                 stream, local = (self._prepare(s, lang, boost) if i < self.PRESTART and prefetch
@@ -6256,13 +6332,16 @@ def early_end_ok(text, lang, lp):
 
 # Opt-in-Schalter und Zustand der Vorab-Übersetzung
 PRETRANSLATE = {"on": True}
-_PRE_TR = threading.BoundedSemaphore(1)           # höchstens eine Vorab-Anfrage gleichzeitig
+_PRE_TR = threading.BoundedSemaphore(2)           # überholte und aktuelle Fassung dürfen sich überschneiden
+_PRE_RUN = {}                                     # Cache-Schlüssel -> Event der laufenden Vorab-Übersetzung
+PRE_JOIN_S = 1.5                                  # s, die der fertige Satz auf seine laufende Vorab-Übersetzung wartet
 PRETRANSLATE_MAX_CHARS = 400
 
 
-def pretranslate(text, src, dst, polite="krub"):
+def pretranslate(text, src, dst, polite="krub", then=None):
     """Vorab-Übersetzung mit Google in den Cache (Schlüssel der freien Anbieter). Kein Claude, keine Ereignisse,
-    kein net_state: nur still zwischenspeichern. -> True, wenn etwas gemerkt wurde."""
+    kein net_state: nur still zwischenspeichern. `then(Übersetzung)` läuft, bevor ein wartender Satz weitergeht.
+    -> True, wenn etwas gemerkt wurde."""
     if PRIVATE["on"]:
         return False
     text = strip_fillers(text or "", src).strip()
@@ -6272,25 +6351,33 @@ def pretranslate(text, src, dst, polite="krub"):
     if rx and rx.search(text):
         return False                                   # Lachen übersetzt translate() selbst
     key = _cache_key(text, src, dst, False, polite)
-    if _cache_get(key) is not None:
+    hit = _cache_get(key)
+    if hit is not None:
+        if then:
+            then(hit[0])
         return False
     now = time.monotonic()
-    if now < _OFFLINE["until"] or now < _PROV["google"]["until"]:
+    if now < _OFFLINE["until"] or now < _PROV["google"]["until"] or key in _PRE_RUN:
         return False
     if not _PRE_TR.acquire(blocking=False):
         return False
+    done = _PRE_RUN[key] = threading.Event()
     try:
         out = _mt(google_translate, text, src, dst)
+        if not out or not out.strip():
+            return False
+        _cache_put(key, (out, "google"))
+        log({"pre": "vorab-übersetzt", "chars": len(text)})
+        if then:
+            then(out)
+        return True
     except Exception as e:                             # noqa: BLE001 – spekulativ: kein Backoff, nur Log
         log({"pre": "vorab-übersetzung", "err": _errtxt(e)})
         return False
     finally:
         _PRE_TR.release()
-    if not out or not out.strip():
-        return False
-    _cache_put(key, (out, "google"))
-    log({"pre": "vorab-übersetzt", "chars": len(text)})
-    return True
+        _PRE_RUN.pop(key, None)
+        done.set()
 
 
 # Thai-Uhrzeiten deterministisch (nur eindeutige Formen) vor Google/MyMemory: das Sechs-Stunden-System wird dort oft
@@ -6388,37 +6475,44 @@ class Engine:
         # Hauptmodell: Englisch, Rückfall und zweite Lesart. "best" = large-v3-turbo (Akzente). Früher
         # lud "best" zusätzlich medium, das dann fast nie rechnete (~1,5 GB und mehrere Sekunden Start).
         main = "large-v3-turbo" if model == "best" else model
-        self.m, self.device = load_model(main, device)
+        threading.Thread(target=_say_voices, name="voices", daemon=True).start()   # ~0,5 s, läuft neben dem Laden
         self._model_names = {"m": main, "m_det": "small", "m_th": THAI_MODEL}      # für den MPS->CPU-Rückfall
         # Spracherkennung mit small: 0,2–0,3 s statt 0,5–1,9 s (gemessen, M4 Pro/MPS), bei Thai
         # sogar sicherer. Thai: auf Thai trainiertes Whisper (biodatlab, MIT) – ~30 % weniger Fehler
-        # bei leiser/entfernter Sprache. Beide laden gleichzeitig (nach dem Hauptmodell, das das
-        # Gerät festlegt), statt nacheinander.
-        self.m_det, self.m_th = self.m, None
-        self.degraded = []                     # Modelle, die nicht geladen werden konnten (ready.degraded)
-        if model != "small":
-            loaded = {}
+        # bei leiser/entfernter Sprache. Beide laden gleichzeitig mit dem Hauptmodell.
+        loaded = {}
 
-            def load(key, name):
-                try:
-                    loaded[key] = load_model(name, self.device, "th" if key == "th" else "en")[0]
-                except Exception as e:
-                    log({"model": name, "nicht geladen": True, "err": _errtxt(e)})
-            # Thai-Modell nur mit Thai im Paar (spart ~1,5 GB); wechselt das Paar später zu Thai, erkennt
-            # das Hauptmodell Thai (_stt fällt ohne m_th darauf zurück)
-            todo = [("det", "small")] + ([("th", THAI_MODEL)] if thai_active() else [])
-            ths = [threading.Thread(target=load, args=a, name="load-" + a[0], daemon=True) for a in todo]
+        def load(key, name, dev=device):
+            loaded.pop(key, None)
+            try:
+                loaded[key] = load_model(name, dev, "th" if key == "th" else "en")
+            except Exception as e:
+                log({"model": name, "nicht geladen": True, "err": _errtxt(e)})
+        # Thai-Modell nur mit Thai im Paar (spart ~1,5 GB); wechselt das Paar später zu Thai, erkennt
+        # das Hauptmodell Thai (_stt fällt ohne m_th darauf zurück)
+        todo = [] if model == "small" else [("det", "small")] + ([("th", THAI_MODEL)] if thai_active() else [])
+        ths = [threading.Thread(target=load, args=a, name="load-" + a[0], daemon=True) for a in todo]
+        _whisper_cls()                         # Import einmal vorab, nicht in drei Threads zugleich
+        # Hauptmodell noch nicht (ganz) heruntergeladen: es lädt zuerst allein, hat also Vorrang beim Plattenplatz
+        first_run = _dir_bytes(_hub_blobs(model_repo(main))) < MODEL_SIZE_MB.get(main, 1) * 9e5
+        if not first_run:
             for th in ths:
                 th.start()
+        self.m, self.device = load_model(main, device)
+        if first_run:
             for th in ths:
-                th.join(MODEL_LOAD_TIMEOUT_S)  # hängt ein Download/Ladevorgang, startet die Engine mit dem Hauptmodell
-                if th.is_alive():
-                    log({"model": th.name, "lädt zu lange": MODEL_LOAD_TIMEOUT_S})
-            self.m_det = loaded.get("det", self.m)
-            self.m_th = loaded.get("th")
-            # schwächerer Rückfall (Hauptmodell erkennt Thai/Sprache): der App sagen, nicht nur ins Log
-            self.degraded = [n for k, n in (("det", "detect_model"), ("th", "thai_model"))
-                             if k not in loaded and any(k == x for x, _ in todo)]
+                th.start()
+        for th in ths:
+            th.join(MODEL_LOAD_TIMEOUT_S)      # hängt ein Download/Ladevorgang, startet die Engine mit dem Hauptmodell
+            if th.is_alive():
+                log({"model": th.name, "lädt zu lange": MODEL_LOAD_TIMEOUT_S})
+        for key, name in todo:                 # nur eines fand die GPU: alle auf ein Gerät (für _mps_to_cpu)
+            if key in loaded and loaded[key][1] != self.device:
+                load(key, name, self.device)
+        self.m_det, self.m_th = loaded.get("det", (self.m,))[0], loaded.get("th", (None,))[0]
+        # schwächerer Rückfall (Hauptmodell erkennt Thai/Sprache): der App sagen, nicht nur ins Log (ready.degraded)
+        self.degraded = [n for k, n in (("det", "detect_model"), ("th", "thai_model"))
+                         if k not in loaded and any(k == x for x, _ in todo)]
         # Beam 1: gemessen (MPS, Thai-Modell) 1,45 s statt 2,5 s (Beam 3/5) bei gleichem Text; der
         # Decoder dominiert, weil Thai viele Tokens braucht.
         self.beam = _env_beam()   # Benchmark: Beam-Vergleich
@@ -6920,24 +7014,23 @@ class Engine:
             return p, raw, eff, all_, folded
         p, raw, eff, all_, folded = weigh(probs)
         pe, pt = eff[A], eff[B]
-        # Zweite Meinung: Das kleine Erkennungsmodell hält Englisch mit Akzent gern für Deutsch,
-        # Spanisch, Portugiesisch … (Log: 8 % der Sätze so verworfen, Englisch auf Platz 2). Würde der
-        # Satz deshalb verworfen und ist eine Paarsprache nicht ganz abwegig, entscheidet das große Modell.
-        big = getattr(self, "m", None)
         backlog = _backlog()
-        if (pe + pt < MIN_LANG_P and big is not None and big is not self.m_det and backlog < DEGRADE_AT
-                and max(raw.values()) >= SECOND_LOOK_MIN and max(p.values(), default=1.0) < SECOND_LOOK_TOP):
-            try:
-                ta = time.monotonic()
-                _, _, probs2 = big.detect_language(audio=audio, language_detection_segments=2)
+        try:
+            ta = time.monotonic()
+            probs2 = memo.get("probs2") if memo is not None else self._second_look(audio, probs)
+            if probs2:
                 first = (round(pe, 3), round(pt, 3))
                 probs = probs2
                 p, raw, eff, all_, folded = weigh(probs)
                 pe, pt = eff[A], eff[B]
                 times["detect2"] = round(time.monotonic() - ta, 2)
                 info.update(second_look=True, first_p=first)
-            except Exception as e:
-                log({"second_look": "fehler", "err": _errtxt(e)})
+                accent = accent_of(p)
+                if accent and self.lock != other_lang("en") and max(pe, pt) < 0.5:
+                    info["accent"] = accent
+                    pe, pt = (0.5, pt) if A == "en" else (pe, 0.5)     # die Gegenprobe unten kippt es nicht mehr
+        except Exception as e:
+            log({"second_look": "fehler", "err": _errtxt(e)})
         # für den Profil-Prior: asiatische Labels zählen als Thai (sonst greift „klar andere Sprache“)
         if fold_to and self.lock != other_lang(fold_to):
             probs = [(fold_to if k in fold_keys else k, v) for k, v in probs]
@@ -6981,7 +7074,8 @@ class Engine:
         if ("en" not in PAIR and role != "other" and audio.size / SR <= WAKE_ANY_MAX_S
                 and p.get("en", 0.0) >= WAKE_ANY_MIN_P and self._outside_pair_command(audio, info, uid, speak, stt)):
             return None
-        if neither_pair_lang(pe, pt, role):       # keine der zwei Sprachen (Geräusch, Musik) -> ignorieren
+        # keine der zwei Sprachen (Geräusch, Musik) -> ignorieren; ebenso Englisch von der Stimme, die nur Thai spricht
+        if neither_pair_lang(pe, pt, role) or (role == "other" and "accent" in info):
             return self._drop(info, "andere Sprache", uid,
                               f"weder {lang_name(A, True)} noch {lang_name(B, True)}")
         if role in ("me", "other"):
@@ -7075,7 +7169,7 @@ class Engine:
                 info["squashed"] = True
                 text = sq
             hall = looks_hallucinated(text, audio.size / SR, segs, lang)
-            if hall == "wiederholung" and info.get("squashed"):
+            if hall == "wiederholung" and info.get("squashed") and not greeting_loop(text):
                 hall = None                             # Schleife schon gekürzt, Rest ist echter Text
             if hall:
                 info["drop"] = f"halluzination ({hall})"
@@ -7321,14 +7415,36 @@ class Engine:
             return ""
         return sq
 
-    def _guess_lang(self, probs):
-        """Wahrscheinlichere Sprache des Paars (Thai mit asiatischen Labels gefaltet, wie in process)."""
-        a, b = PAIR[0], PAIR[1]
+    def _pair_p(self, probs):
+        """Wahrscheinlichkeit der beiden Sprachen des Paars (Thai mit asiatischen Labels gefaltet, wie in process)."""
         p = dict(probs)
-        pv = {a: p.get(a, 0.0), b: p.get(b, 0.0)}
+        pv = {k: p.get(k, 0.0) for k in PAIR[:2]}
         if "th" in PAIR and self.lock != other_lang("th"):
             pv["th"] += sum(p.get(k, 0.0) for k in ASIAN_AS_TH if k not in PAIR)
-        return self.lock if self.lock in PAIR else (b if pv[b] > pv[a] else a)
+        return pv
+
+    def _guess_lang(self, probs):
+        """Wahrscheinlichere Sprache des Paars."""
+        (a, pa), (b, pb) = self._pair_p(probs).items()
+        return self.lock if self.lock in PAIR else (b if pb > pa else a)
+
+    def _second_look(self, audio, probs):
+        """Zweite Meinung: Das kleine Erkennungsmodell hält Englisch mit Akzent gern für Deutsch, Spanisch,
+        Portugiesisch … (Log: 8 % der Sätze so verworfen, Englisch auf Platz 2). Würde der Satz deshalb verworfen
+        und ist eine Paarsprache nicht ganz abwegig, entscheidet das große Modell. -> dessen Werte oder None."""
+        p, big = dict(probs), getattr(self, "m", None)
+        top = max(p, key=p.get, default=None)
+        pair = sum(self._pair_p(probs).values())
+        if top in ("th", *ASIAN_AS_TH):       # Thai hört das kleine Modell besser, Englisch mit Thai-Akzent das große
+            sure = pair >= MIN_LANG_P and ("en" not in PAIR or p.get("en", 0.0) < 0.1)
+        else:
+            sure = pair >= 0.5
+        if sure or big is None or big is self.m_det or _backlog() >= DEGRADE_AT:
+            return None
+        if not ("en" in PAIR and top in ACCENT_LANGS or p.get(top, 1.0) < SECOND_LOOK_TOP
+                and max(p.get(k, 0.0) for k in PAIR[:2]) >= SECOND_LOOK_MIN):
+            return None
+        return big.detect_language(audio=audio, language_detection_segments=2)[2]
 
     def prerecognize(self, uid, version, audio):
         """Vorab-Erkennung nach kurzer Pause: Sprache + Text wie process() sie berechnen würde.
@@ -7341,18 +7457,27 @@ class Engine:
         a, _ = normalize(audio)
         try:
             _, _, probs = self.m_det.detect_language(audio=a, language_detection_segments=2)
+            probs2 = self._second_look(a, probs)
         except Exception as e:
             log({"pre": "detect-fehler", "err": _errtxt(e)})
             return                                  # process() erkennt dann selbst (mit Rückfall)
-        lang = self._guess_lang(probs)
+        best = probs2 or probs
+        lang = self._guess_lang(best)
         hw = self._hotwords(lang)                   # dieselben Hotwords wie process() (Nr. 157)
         res = self._stt(a, lang, hotwords=hw)
         with _PRE_LOCK:
-            PRE[uid] = {"version": version, "probs": probs, "stt": {(lang, hotword_key(hw), False): res}}
+            PRE[uid] = {"version": version, "probs": probs, "probs2": probs2,
+                        "stt": {(lang, hotword_key(hw), False): res}}
             while len(PRE) > 20:
                 PRE.pop(next(iter(PRE)))
         early = bool(FAST["endpoint"] and early_end_ok(res[0], lang, res[1]))
-        self._pretranslate(res[0], lang)            # Runde 23: Google schon jetzt, solange der Sprecher Luft holt
+        # Runde 23: Google schon jetzt, solange der Sprecher Luft holt; nicht für Sätze, die process() verwirft
+        pv = self._pair_p(best)
+        if ((sum(pv.values()) >= MIN_LANG_P or (probs2 and accent_of(dict(probs2))))
+                and (self.lock not in PAIR or pv[other_lang(self.lock)] <= 0.5)
+                and (res[1] or 0.0) >= MIN_LOGPROB.get(lang, -1.0) and not is_junk(res[0])
+                and not looks_hallucinated(res[0], len(a) / SR, res[2], lang)):
+            self._pretranslate(res[0], lang)
         if early:
             with _PRE_LOCK:
                 EARLY_END[uid] = version
@@ -7362,13 +7487,25 @@ class Engine:
 
     def _pretranslate(self, text, lang):
         """Vorab-Übersetzung (nur freie Anbieter, Hintergrund) in den Cache: trifft der fertige Satz denselben Text,
-        entfällt die Wartezeit; mit Claude dient sie als sofortiger Ersatz, wenn Claude den Hedge überschreitet."""
+        entfällt die Wartezeit; mit Claude dient sie als sofortiger Ersatz, wenn Claude den Hedge überschreitet.
+        Mit der Übersetzung wird gleich die Stimme angefordert (Speaker.prefetch)."""
         try:
-            # nur ohne Claude und nicht im Privatmodus: halbfertige Fassungen gehen sonst an Google (Datenfluss)
-            if (not PRETRANSLATE["on"] or LLM["on"] or PRIVATE["on"] or not text or lang not in PAIR
-                    or _backlog() >= DEGRADE_AT or not self.translate_dir.get(lang, True)):
+            # nur ohne nutzbares Claude und nicht im Privatmodus: halbfertige Fassungen gehen sonst an Google
+            # (Datenfluss). Eingeschaltet ohne Schlüssel übersetzt ohnehin Google.
+            if (not PRETRANSLATE["on"] or (LLM["on"] and llm_available()) or PRIVATE["on"] or not text
+                    or lang not in PAIR or getattr(self, "paused", False) or _backlog() >= DEGRADE_AT
+                    or not self.translate_dir.get(lang, True)
+                    or time.monotonic() < getattr(self, "awake_until", 0.0)          # Sprachbefehl: nie übersetzen
+                    or (lang == "en" and match_wake(text) is not None)):
                 return False
-            _BG_POOL.submit(pretranslate, text, lang, target_of(lang), self.polite)
+            dst, polite = target_of(lang), self.polite
+            self._pre_text = text
+
+            def voice(out):
+                # nicht für eine überholte Fassung und nicht bei anderen Zahlen (dann entscheidet recheck_numbers)
+                if text == self._pre_text and not numbers_differ(text, out):
+                    self.speaker.prefetch(self._polish(text, out, lang, dst, polite, "google"), dst)
+            _BG_POOL.submit(pretranslate, text, lang, dst, polite, voice)
             return True
         except Exception as e:                      # noqa: BLE001 – optional
             log({"pre": "vorab-übersetzung-fehler", "err": _errtxt(e)})
@@ -7386,6 +7523,15 @@ class Engine:
         text = self._stt(a, lang, model=self.m_det, quick=True)[0]
         if text:
             emit("partial", id=uid, text=text, lang=lang)
+
+    @staticmethod
+    def _polish(text, out, lang, dst, polite, provider):
+        """Höflichkeit und Pronomen der Thai-Ausgabe; gemeinsam für Vorab-Stimme und fertigen Satz (gleicher Text)."""
+        if dst != "th":
+            return out
+        out = fix_thai(out, polite, question=lang != "th" and is_question(text, lang))
+        return add_thai_particle(out, polite, lang != "th" and is_question(text, lang), provider,
+                                 LLM["style"], LLM["formality"])
 
     def deliver(self, uid, lang, text, lp=0.0, stt_s=0.0, speak=True, speaker=None, alts=(), t_end=None,
                 source="mic", replaces=None, role=None, extra=None, polite=None):
@@ -7451,10 +7597,7 @@ class Engine:
                  **({"retry_in_s": wait} if wait else {}))
             emit("listening")
             return None
-        if dst == "th":
-            out = fix_thai(out, polite, question=lang != "th" and is_question(text, lang))
-            out = add_thai_particle(out, polite, lang != "th" and is_question(text, lang), meta.get("provider"),
-                                    LLM["style"], LLM["formality"])
+        out = self._polish(text, out, lang, dst, polite, meta.get("provider"))
         if replaces:
             self._forget(replaces)
         last = getattr(self, "last", None)
@@ -8357,7 +8500,8 @@ LEARN_MIN_SIM = 0.80            # … und nur bei sehr sicherer Zuordnung
 LEARN_FIX_MIN_S = 1.5           # nach Korrektur nur aus Sätzen ab dieser Länge lernen (wie beim Anlegen)
 LEARN_EVERY_S = 30.0            # Auto-Lernen schreibt die Profildatei: höchstens so oft je Rolle
 LEARN_W_AUTO, LEARN_W_FIX = 0.02, 0.15   # Gewicht: automatisch / nach Korrektur per Klick
-PRE_AT = 0.35                   # s Pause bis zur Vorab-Erkennung
+PRE_AT = 0.2                    # s Pause bis zur Vorab-Erkennung (kostet mit kurzem Fenster nur ~0,3 s)
+HEAR_MIN_S = 0.15               # s Sprache, ab denen die Ausgabe wartet (ein Klick oder Husten hielt sie sonst auf)
 PARTIAL_EVERY = 2.0             # s Sprache zwischen zwei Teiltexten
 # endpoint: Whisper setzt fast immer einen Punkt -> zerhackte Sätze
 FAST = {"pre": True, "endpoint": False, "partial": False}
@@ -8571,7 +8715,7 @@ def segmenter(read, utts, sess=0, on_end=None):
                     t_begin = t_cap
                     uid, version, pre_sent, partial_at = new_id(), 0, False, 0.0
                     prepared = False
-                    HEARING.set()
+                    ONSET["t"] = time.time()
                     emit("hearing", id=uid)
                 continue
             buf.append(f)
@@ -8579,6 +8723,8 @@ def segmenter(read, utts, sess=0, on_end=None):
             if prob > VAD["keep"]:
                 silence = 0.0; speech += fdur
                 t_voice = t_cap
+                if speech >= HEAR_MIN_S:
+                    HEARING.set()
                 if pre_sent:            # weitergesprochen: Vorab-Erkennung gilt nicht mehr
                     version, pre_sent = version + 1, False
                     pre_mark(uid, version)
@@ -9143,8 +9289,7 @@ def make_clause_prewarm(eng):
         if not _SENT_END.search(clause.strip()) or (lang, clause) in _CLAUSE_SEEN:
             return False
         _CLAUSE_SEEN.append((lang, clause))
-        parts = [x for x in chunk_long(split_sentences(apply_pronounce(speak_form(clause, lang)), lang), lang)
-                 if speakable(x)]
+        parts = speak_parts(clause, lang)
         if not parts:
             return False
         rate = f"{_clamp_rate(5 + eng.rate):+d}%"
