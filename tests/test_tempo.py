@@ -153,6 +153,50 @@ def test_thai_stimme_doppelt_und_nach_fehlschlag_noch_einmal(monkeypatch):
     assert len(made) == 4
 
 
+def test_stumme_stimme_haelt_nicht_jeden_satz_auf(monkeypatch):
+    waits, sound, ready = [], [], ["/tmp/x.aiff"]
+    local = types.SimpleNamespace(voice="Kanya", ready_path=lambda *a, **k: ready[0], cleanup=lambda: None)
+
+    def play(stream, volume, on_start=None, cancelled=None, deadline=None):
+        waits.append(deadline)
+        if not sound:
+            raise RuntimeError("edge-tts lieferte keine Audiodaten")
+        return {"first_chunk_s": 0.4, "cached": False}
+    monkeypatch.setattr(d, "edge_play", play)
+    monkeypatch.setattr(d, "emit", lambda *a, **k: None)
+    monkeypatch.setattr(d, "wait_quiet", lambda **k: 0.0)
+    monkeypatch.setattr(d, "run_cancellable", lambda *a, **k: None)
+    monkeypatch.setattr(d.PLAYER, "run", lambda *a: 0)
+    monkeypatch.setattr(d, "EDGE_FIRST", collections.deque())
+    e = d.Engine.__new__(d.Engine)
+    e.mute, e.tts, e.volume, e.rate, e.polite, e.voices = False, "edge", 1.0, 0, "ka", {}
+
+    def wait(voice="th-TH-PremwadeeNeural"):
+        e.speak("ค่ะ", "th", stream=types.SimpleNamespace(voice=voice, cached=None), local=local)
+        return waits[-1]
+    assert [wait(), wait(), wait(), wait()] == [d.TTS_RACE, d.TTS_RACE, 0.05, 0.05]
+    assert wait("th-TH-NiwatNeural") == d.TTS_RACE                  # die andere Stimme ist nicht betroffen
+    ready[0] = None
+    assert wait() == d.TTS_RACE                                     # ohne Ersatzstimme lohnt das Warten
+    ready[0] = "/tmp/x.aiff"
+
+    monkeypatch.setattr(d, "EdgeStream", lambda text, voice, rate: types.SimpleNamespace(
+        voice=voice, cached=None, audio="erster Ton"))
+    sp = d.Speaker.__new__(d.Speaker)
+    sp.cond, sp.eng = threading.Condition(), e
+    sp._local_voice = lambda s, lang, boost, audio: audio
+    assert sp._prepare("ค่ะ", "th", 0)[1] is None                   # Ersatzstimme sofort rendern, nicht erst abwarten
+    monkeypatch.setattr(d, "VOICE_RETRY", 0)
+    assert wait() == d.TTS_RACE                                     # nach einer Weile wieder die volle Frist …
+    monkeypatch.setattr(d, "VOICE_RETRY", 120)
+    missed = dict(d.VOICE_MISS)
+    assert wait() == 0.05 and d.VOICE_MISS == missed                # … aber nur für einen Satz
+    sound.append(True)
+    wait()                                                          # Ton war rechtzeitig da: Ausfall vorbei
+    assert wait() == d.TTS_RACE
+    assert sp._prepare("ค่ะ", "th", 0)[1] == "erster Ton"
+
+
 def test_kurzes_geraeusch_haelt_die_ausgabe_nicht_auf(monkeypatch):
     def heard(voiced):
         probs = iter([0.0] * 3 + [0.9] * voiced)
