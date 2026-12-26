@@ -459,12 +459,15 @@ def test_stimme_bestimmt_sprache_ohne_gegenprobe():
     assert calls[-1][:2] == ("deliver", "en")
 
 
-def test_kurzes_englisch_wird_nicht_zu_thai():
+def test_kurzes_englisch_wird_nicht_zu_thai(monkeypatch):
     # Log u21: p_en 0.67, p_th 0.001, englische Erkennung unsicher, Thai-Gegenprobe mit besserem logprob
     calls = []
     texts = {"en": ("Okay, wait.", -0.9), "th": ("โอเค เวท", -0.2)}
     e = _lang_engine(calls, [("en", 0.67), ("ko", 0.065), ("th", 0.001)], texts)
     e.process(np.full(int(d.SR * 1.4), 0.05, dtype=np.float32), speak=False, uid="u21")
+    assert calls[-1][:3] == ("deliver", "en", "Okay, wait.")
+    monkeypatch.setattr(d, "PAIR", ["th", "en"])               # … auch mit Englisch als Partnersprache
+    e.process(np.full(int(d.SR * 1.4), 0.05, dtype=np.float32), speak=False, uid="u22")
     assert calls[-1][:3] == ("deliver", "en", "Okay, wait.")
 
 
@@ -542,14 +545,108 @@ def test_zweite_sprachpruefung_rettet_englisch_mit_akzent():
     e.m = Big([("de", 0.93), ("en", 0.03)])
     assert e.process(audio, speak=False, uid="u2") is None
     assert not any(c[0] == "deliver" for c in calls if isinstance(c, tuple))
-    # klar fremde Sprache: keine zweite Prüfung (kostet nur Zeit)
+    # starker Akzent: das kleine Modell ist sich mit Deutsch sicher, das große hört noch Englisch -> Englisch
     calls.clear()
 
     class Clear:
+        def __init__(self, lang):
+            self.lang = lang
+
         def detect_language(self, audio=None, language_detection_segments=2):
-            return "de", 0.95, [("de", 0.95), ("en", 0.02)]
-    e.m_det = Clear()
-    assert e.process(audio, speak=False, uid="u3") is None and "detect2" not in calls
+            return self.lang, 0.95, [(self.lang, 0.95), ("en", 0.02)]
+    e.m_det, e.m = Clear("de"), Big([("de", 0.8), ("en", 0.13)])
+    e.process(audio, speak=False, uid="u3")
+    assert ("deliver", "u3", "Where is the station?") in calls
+    # … auch wenn die Thai-Gegenprobe die höhere log-prob hat
+    calls.clear()
+    e.m, stt = Big([("de", 0.48), ("en", 0.4), ("ja", 0.03), ("ko", 0.03), ("th", 0.001)]), e._stt
+    e._stt = lambda a, lang, **k: ("ใครอยู่ที่สถานีรถไฟ", -0.1, []) if lang == "th" else ("Where is the station?", -0.9, [])
+    e.process(audio, speak=False, uid="u3b")
+    assert ("deliver", "u3b", "Where is the station?") in calls
+    # … aber nicht von der anderen Stimme im Zwei-Personen-Modus: die spricht nur Thai
+    e.two_person, e.spk = True, types.SimpleNamespace(
+        lazy_embed=lambda a: None, identify=lambda a, emb=None: (None, 0.0, {}),
+        classify=lambda a, prev=None, emb=None: {"role": "other"})
+    assert e.process(audio, speak=False, uid="u3c") is None
+    e.two_person, e.spk, e._stt = False, None, stt
+    # Englisch mit Thai-Akzent: das kleine Modell hört Thai, aber auch Englisch -> das große entscheidet
+    for small, look in (([("th", 0.63), ("en", 0.19)], True), ([("th", 0.9), ("en", 0.04)], False)):
+        calls.clear()
+        e._second_look(audio, small)
+        assert ("detect2" in calls) is look
+    # echtes Deutsch: auch das große Modell hört kein Englisch -> verworfen, und nichts geht vorab an Google
+    calls.clear()
+    e.m = Big([("de", 0.99), ("en", 0.005)])
+    e._pretranslate = lambda *a: calls.append(("vorab", *a))
+    e.prerecognize("u4", 0, audio)
+    assert e.process(audio, speak=False, uid="u4", version=0) is None
+    assert calls.count("detect2") == 1 and not any(c[0] in ("deliver", "vorab") for c in calls if isinstance(c, tuple))
+    # klar fremde Sprache ohne Verwechslungsgefahr: keine zweite Prüfung (kostet nur Zeit)
+    calls.clear()
+    e.m_det = Clear("ar")
+    assert e.process(audio, speak=False, uid="u5") is None and "detect2" not in calls
+
+
+def test_begruessungsschleife_aus_rauschen():
+    for t in ("สวัสดีครับสวัสดีครับส", "สวัสดีครับสวัสดีครับสวัสดีครับ", "ขอบคุณที่ติดตามสวัสดีครับสวัสดี", "สวัสดีครับ สวัสดีครับ สวัสดี",
+              "ขอบคุณที่ติดตามค่ะสวัสดีค่ะสวัสดี"):
+        assert d.looks_hallucinated(t, 2.0, [], "th") == "wiederholung", t
+    for t in ("สวัสดีครับ", "สวัสดีครับสวัสดีค่ะ", "สวัสดีครับสวัสดีครับ", "สวัสดีครับสวัสดีครับสบายดีไหม", "ขอบคุณที่ติดตามครับ"):
+        assert not d.greeting_loop(t), t
+    e = _fake_engine([])                                   # auch eine lange, schon gekürzte Schleife bleibt verworfen
+    e.m_det = types.SimpleNamespace(detect_language=lambda audio=None, language_detection_segments=2: (
+        "th", 0.9, [("th", 0.9), ("en", 0.01)]))
+    e._stt = lambda a, lang, **k: ("สวัสดีครับ" * 6 + "ส", -0.3, [])
+    audio, vorab = np.full(d.SR * 5, 0.05, dtype=np.float32), []
+    assert e.process(audio, speak=False, uid="g") is None
+    # was verworfen wird, geht auch nicht vorab hinaus: Schleifen und bei gesperrter Sprache die andere
+    e._pretranslate = lambda text, lang: vorab.append(lang)
+    e.prerecognize("g", 0, audio)
+    e._stt = lambda a, lang, **k: ("ห้องน้ำอยู่ที่ไหนครับ", -0.3, [])
+    e.lock = "en"
+    e.prerecognize("g", 1, audio)
+    assert vorab == []
+    e.lock = "auto"
+    e.prerecognize("g", 2, audio)
+    assert vorab == ["th"]
+
+
+def test_vorab_geht_nur_hinaus_was_auch_uebersetzt_wird(monkeypatch):
+    """Was process() verwirft, darf nicht schon vorab an Google und Microsoft gegangen sein."""
+    monkeypatch.setattr(d, "_SPOKEN", collections.deque(maxlen=8))
+    calls, vorab = [], []
+    e = _fake_engine(calls)
+    e._pretranslate = lambda text, lang: vorab.append(text)
+    audio, satz = np.full(d.SR * 2, 0.05, dtype=np.float32), "ห้องน้ำอยู่ที่ไหนครับ"
+
+    def both(text, lp=-0.3, probs=(("th", 0.9), ("en", 0.01))):
+        calls.clear()
+        vorab.clear()
+        e.m_det = types.SimpleNamespace(
+            detect_language=lambda audio=None, language_detection_segments=2: (*probs[0], list(probs)))
+        e._stt = lambda a, lang, **k: (text, lp, [])
+        e.prerecognize("v", 0, audio)
+        e.process(audio, speak=False, uid="v", version=0)
+        assert bool(vorab) == bool(calls), (text, lp, vorab, calls)
+        return bool(vorab)
+    lao = (("lo", 0.6), ("th", 0.2), ("en", 0.01))
+    assert both(satz) and both(satz, -0.5, lao)
+    assert not both(satz, -0.9, lao)                       # Thai nur über asiatische Labels: strengere Schwelle
+    assert both(satz, -0.9, (("th", 0.28), ("en", 0.1), ("lo", 0.01)))             # … sonst die normale
+    e.lock = "en"                                          # nur Englisch: Thai fällt weg, auch als „Lao“ gehört
+    assert not both("Where is the toilet?", -0.3, (("lo", 0.4), ("th", 0.3), ("en", 0.1)))
+    e.lock = "auto"
+    assert not both("Recover, recover, recover.", -0.5, (("en", 0.9), ("th", 0.01)))             # Kichern
+    d.note_spoken(satz, "th")
+    assert not both(satz)                                  # Echo der eigenen Stimme
+    d._SPOKEN.clear()
+
+    def stopped(a, lang, **k):                             # Stopp, während die Erkennung noch rechnet
+        d.CANCEL["gen"] += 1
+        return satz, -0.3, []
+    e._stt = stopped
+    e.prerecognize("v", 1, audio)
+    assert not vorab
 
 
 def test_ws_speak_wiederholt_mit_frischer_verbindung(monkeypatch):

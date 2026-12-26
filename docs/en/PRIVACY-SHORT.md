@@ -23,7 +23,7 @@ Facts only, taken from [DATENSCHUTZ.md](../DATENSCHUTZ.md) (German), which has t
 
 ## Mac: leaves the computer
 
-- **Recognised text** (not the audio) goes to Google Translate for translation, MyMemory as fallback, as POST in the request body. With Claude translation on, text plus the last sentences (default 8) and the glossary go to Anthropic.
+- **Recognised text** (not the audio) goes to Google Translate for translation, MyMemory as fallback, as POST in the request body. After a short pause (0.2 s) the preliminary version of the sentence already goes out, and the start of its translation to Microsoft, so that both are ready when the sentence ends (not in private mode, not while Claude translates; with Claude switched on but no key, Google translates and this applies). With Claude translation on, text plus the last sentences (default 8) and the glossary go to Anthropic.
 - **Translated text** goes to Microsoft (edge-tts) to be read aloud. With `--tts say` or offline the local macOS voice speaks and nothing is sent.
 - **Back-translation** (default: off) additionally sends the translated sentence to Google Translate.
 - At start a short probe request ("hi") goes to Google or Microsoft, without conversation content. **Private mode** (`--private`, default: off) omits it and never falls back to a request with the text in the URL.

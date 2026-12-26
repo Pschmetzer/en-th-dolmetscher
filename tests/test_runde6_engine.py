@@ -84,7 +84,7 @@ def test_warm_thai_modell_auf_thai(monkeypatch):
 
 
 def test_engine_waermt_thai_modell_mit_th():
-    assert 'load_model(name, self.device, "th" if key == "th" else "en")' in SRC
+    assert 'load_model(name, dev, "th" if key == "th" else "en")' in SRC
 
 
 # ---- 51: Geschlecht aus Thai-Partikeln ----------------------------------------------------------------------

@@ -200,3 +200,20 @@ def test_download_progress_im_wm_nur_beim_herunterladen(monkeypatch):
     d._wm("small")
     assert calls == [True, False] and entered == ["small"]
 
+
+
+def test_play_laesst_stille_vorn_und_hinten_weg():
+    av = pytest.importorskip("av")
+    n = 480                                                         # 20 ms bei 24 kHz
+
+    def frames(*parts):                                             # (Sekunden, Pegel)
+        for s, level in parts:
+            for _ in range(round(s * 24000 / n)):
+                f = av.AudioFrame.from_ndarray(np.full((1, n), level, dtype=np.float32), format="flt", layout="mono")
+                f.sample_rate = 24000
+                yield f
+    out = list(avhelper.trim_silence(frames((0.2, 0), (0.3, 0.1), (0.5, 0), (0.3, 0.1), (0.8, 0))))
+    loud = [f.to_ndarray().max() > 0 for f in out]
+    assert loud[:56] == [False] + [True] * 15 + [False] * 25 + [True] * 15      # Pause im Satz bleibt
+    assert not any(loud[56:]) and avhelper.TAIL_S <= (len(loud) - 56) * 0.02 <= avhelper.TAIL_S + 0.021
+    assert list(avhelper.trim_silence(frames((0.4, 0)))) == []
