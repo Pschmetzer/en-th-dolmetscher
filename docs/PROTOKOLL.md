@@ -316,7 +316,8 @@ Neu:
   kann die eigentliche Erkennung um bis zu ~0,5 s verzögern.
 - Vorab-Erkennung (`--no-pre` schaltet aus): nach 0,2 s Pause wird schon erkannt; ist die Äußerung
   bei der vollen Pause unverändert, wird das Ergebnis wiederverwendet. Die Erkennung selbst ändert sich nicht.
-  Übersetzt nicht Claude, werden gleich danach auch die Übersetzung und der Anfang der Neural-Stimme angefordert;
+  Übersetzt nicht Claude und schweigt der Sprecher dann noch, werden auch die Übersetzung und der Anfang der
+  Neural-Stimme angefordert;
   der fertige Satz übernimmt beides, wenn der Text gleich geblieben ist (nicht im Privatmodus; höchstens 20 je Minute,
   sonst sperrt Google den Anschluss leichter).
 - Danach kommen wie bisher `thinking` → `utt`/`dropped` mit derselben `id`.
