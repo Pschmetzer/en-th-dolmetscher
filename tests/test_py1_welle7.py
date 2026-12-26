@@ -30,6 +30,7 @@ def test_slavic_currency_and_degrees_left_to_the_voice(lang):
 
 def test_say_voice_choice_is_refreshed_with_the_list(monkeypatch):
     import subprocess
+    import threading
     import types
     picks = []
     out = {"v": "Anna de_DE x\n"}
@@ -42,6 +43,9 @@ def test_say_voice_choice_is_refreshed_with_the_list(monkeypatch):
     d._say_voice(eng, "de")
     assert picks == ["de"]                                   # gemerkt
     d._SAY_LIST["t"] -= d.SAY_LIST_TTL + 1                   # Liste abgelaufen -> neu lesen, Wahl verwerfen
+    out["v"] = "Petra de_DE x\n"
+    d._say_voice(eng, "de")
+    [t.join(3) for t in threading.enumerate() if t.name == "voices"]
     d._say_voice(eng, "de")
     assert picks == ["de", "de"]
 

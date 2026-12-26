@@ -121,6 +121,19 @@ def test_local_voice_cleanup_removes_file_and_skips_render(monkeypatch, tmpdir_i
     lv3.cleanup()
 
 
+def test_voller_temp_ordner_haelt_den_satz_nicht_auf(monkeypatch, tmp_path):
+    """Ein Ordner im vollen Temp-Ordner des Systems dauerte 5–46 s; so lange hing der erste Satz."""
+    frei = threading.Event()
+    monkeypatch.setattr(d, "private_tmp", lambda: frei.wait(10) and str(tmp_path))
+    monkeypatch.setattr(d, "run_cancellable", lambda cmd, **kw: 1)
+    t = time.monotonic()
+    lv = d.LocalVoice("hallo", "Samantha", 0)
+    assert time.monotonic() - t < 2 and lv.ready_path(timeout=0.1) is None
+    lv.cleanup()
+    frei.set()
+    assert lv.done.wait(5) and not os.listdir(tmp_path)
+
+
 # ---- edge-tts -----------------------------------------------------------------------------------
 
 def test_next_chunk_returns_quickly_on_cancel():
