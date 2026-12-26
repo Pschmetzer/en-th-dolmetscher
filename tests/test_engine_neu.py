@@ -600,7 +600,7 @@ def test_begruessungsschleife_aus_rauschen():
     audio, vorab = np.full(d.SR * 5, 0.05, dtype=np.float32), []
     assert e.process(audio, speak=False, uid="g") is None
     # was verworfen wird, geht auch nicht vorab hinaus: Schleifen und bei gesperrter Sprache die andere
-    e._pretranslate = lambda text, lang: vorab.append(lang)
+    e._pretranslate = lambda text, lang, live: vorab.append(lang)
     e.prerecognize("g", 0, audio)
     e._stt = lambda a, lang, **k: ("ห้องน้ำอยู่ที่ไหนครับ", -0.3, [])
     e.lock = "en"
@@ -616,7 +616,7 @@ def test_vorab_geht_nur_hinaus_was_auch_uebersetzt_wird(monkeypatch):
     monkeypatch.setattr(d, "_SPOKEN", collections.deque(maxlen=8))
     calls, vorab = [], []
     e = _fake_engine(calls)
-    e._pretranslate = lambda text, lang: vorab.append(text)
+    e._pretranslate = lambda text, lang, live: vorab.append(text)
     audio, satz = np.full(d.SR * 2, 0.05, dtype=np.float32), "ห้องน้ำอยู่ที่ไหนครับ"
 
     def both(text, lp=-0.3, probs=(("th", 0.9), ("en", 0.01))):
@@ -647,6 +647,15 @@ def test_vorab_geht_nur_hinaus_was_auch_uebersetzt_wird(monkeypatch):
     e._stt = stopped
     e.prerecognize("v", 1, audio)
     assert not vorab
+
+    def resumed(a, lang, **k):                             # weitergesprochen: der halbe Satz geht nicht hinaus
+        d.pre_mark("v", 3)
+        return satz, -0.3, []
+    e._stt = resumed
+    e.prerecognize("v", 2, audio)
+    assert not vorab
+    e.prerecognize("v", 3, audio)
+    assert vorab == [satz]
 
 
 def test_ws_speak_wiederholt_mit_frischer_verbindung(monkeypatch):
