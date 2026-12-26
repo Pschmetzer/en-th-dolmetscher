@@ -5882,15 +5882,16 @@ class Speaker:
     PRESTART = 2                       # so viele Teilsätze je Ausgabe schon beim Einreihen anfragen
     ahead = None                       # vorab angeforderte Stimme (EdgeStream) des Satzes, der gerade zu Ende geht
 
-    def prefetch(self, text, lang):
-        """Erste Teilphrase einer Vorab-Übersetzung schon vertonen; _prepare übernimmt sie bei gleichem Text."""
+    def prefetch(self, text, lang, gen):
+        """Erste Teilphrase einer Vorab-Übersetzung schon vertonen; _prepare übernimmt sie bei gleichem Text.
+        gen: CANCEL["gen"] beim Auftrag – wurde seitdem gestoppt oder geleert, geht nichts mehr hinaus."""
         eng, parts = self.eng, speak_parts(text, lang)
         if eng.tts != "edge" or eng.mute or not parts:
             return
         key = self._voice_key(parts[0], lang, self.boost(self.pending()))
-        with self.cond:                         # nicht zugleich mit der Übernahme in _prepare
+        with self.cond:                         # nicht zugleich mit _prepare (Übernahme) und flush
             old = self.ahead
-            if old is not None and old.key == key:
+            if CANCEL["gen"] != gen or (old is not None and old.key == key):
                 return
             self.ahead = EdgeStream(key[2], key[0], key[1])
         if old is not None:
@@ -5968,9 +5969,12 @@ class Speaker:
         with self.cond:
             dropped = list(self.items)
             self.items.clear()
+            ahead, self.ahead = self.ahead, None
             CANCEL["gen"] += 1
             playing = self.busy
         PLAYER.stop(tail=True)
+        if ahead is not None:
+            ahead.cancel()
         for it in dropped:
             for _, st in it["parts"]:
                 if st:
@@ -6350,7 +6354,7 @@ def pretranslate(text, src, dst, polite="krub", then=None):
     """Vorab-Übersetzung mit Google in den Cache (Schlüssel der freien Anbieter). Kein Claude, keine Ereignisse,
     kein net_state: nur still zwischenspeichern. `then(Übersetzung)` läuft, bevor ein wartender Satz weitergeht.
     -> True, wenn etwas gemerkt wurde."""
-    if PRIVATE["on"]:
+    if PRIVATE["on"] or MT_ORDER[0] != "google":       # MyMemory zuerst gewählt: Google nicht vorher fragen
         return False
     text = strip_fillers(text or "", src).strip()
     if not text or len(text) > PRETRANSLATE_MAX_CHARS:
@@ -6801,6 +6805,7 @@ class Engine:
             self.history.clear()
         self.last = None
         self.prev = None
+        self._pre_text = None
         if self.group is not None:
             self.group.reset()              # Runde 25: Sprechernummern des Gruppenmodus beginnen wieder bei 1
         self._cleared = True                # restore_last darf den gelöschten Satz nicht aus dem Verlauf zurückholen
@@ -7123,10 +7128,11 @@ class Engine:
                 t2, lp2, segs2 = alt_fut.result() if alt_fut is not None else stt(audio, other, quick=True)
                 times["alt"] = round(time.monotonic() - ta, 2)
                 info.update(alt=other, alt_text=t2, alt_lp=round(lp2, 3), lp=round(lp, 3))
-                # logprob zweier Sprachen ist nicht vergleichbar: hört die Erkennung klar meine Sprache und
-                # praktisch nichts von der anderen, gewinnt die Gegenprobe nicht (kurze englische Sätze als Thai)
-                keep_en = lang == A and text and pe >= 0.5 and raw[B] < 0.02
-                if junk_candidate_wins(t2, lp2, text, lp) and not keep_en \
+                # logprob zweier Sprachen ist nicht vergleichbar: hört die Erkennung klar meine Sprache (oder Englisch)
+                # und praktisch nichts von der anderen, gewinnt die Gegenprobe nicht (kurze englische Sätze als Thai)
+                sure, rest = (pe, raw[B]) if lang == A else (pt, raw[A])
+                keep = lang in (A, "en") and text and sure >= 0.5 and rest < 0.02
+                if junk_candidate_wins(t2, lp2, text, lp) and not keep \
                         and not looks_hallucinated(t2, audio.size / SR, segs2, other):
                     lang, text, lp, segs = other, t2, lp2, segs2
         info.update(lang=lang, text=text, lp=round(lp, 3))
@@ -7466,7 +7472,7 @@ class Engine:
         if _backlog() >= DEGRADE_AT:                # Rückstand: Rechenzeit für den echten Satz freihalten
             log({"pre": {"id": uid, "v": version, "skipped": "rückstand"}})
             return
-        t = time.monotonic()
+        t, gen = time.monotonic(), CANCEL["gen"]
         a, _ = normalize(audio)
         try:
             _, _, probs = self.m_det.detect_language(audio=a, language_detection_segments=2)
@@ -7485,11 +7491,14 @@ class Engine:
                 PRE.pop(next(iter(PRE)))
         early = bool(FAST["endpoint"] and early_end_ok(res[0], lang, res[1]))
         # Runde 23: Google schon jetzt, solange der Sprecher Luft holt; nicht für Sätze, die process() verwirft
-        pv = self._pair_p(best)
-        if ((sum(pv.values()) >= MIN_LANG_P or (probs2 and accent_of(dict(probs2))))
+        pv, dur, lp = self._pair_p(best), len(a) / SR, res[1] or 0.0
+        folded = lang == "th" and dict(best).get("th", 0.0) < 0.3
+        if (CANCEL["gen"] == gen                    # inzwischen gestoppt: nichts mehr hinausschicken
+                and (sum(pv.values()) >= MIN_LANG_P or (probs2 and accent_of(dict(probs2))))
                 and (self.lock not in PAIR or pv[other_lang(self.lock)] <= 0.5)
-                and (res[1] or 0.0) >= MIN_LOGPROB.get(lang, -1.0) and not is_junk(res[0])
-                and not looks_hallucinated(res[0], len(a) / SR, res[2], lang)):
+                and lp >= (FOLDED_TH_LOGPROB if folded else MIN_LOGPROB.get(lang, -1.0)) and not is_junk(res[0])
+                and not looks_hallucinated(res[0], dur, res[2], lang)
+                and not looks_like_laugh_noise(res[0], dur, lp) and not is_echo(res[0], lang)):
             self._pretranslate(res[0], lang)
         if early:
             with _PRE_LOCK:
@@ -7511,13 +7520,14 @@ class Engine:
                     or time.monotonic() < getattr(self, "awake_until", 0.0)          # Sprachbefehl: nie übersetzen
                     or (lang == "en" and match_wake(text) is not None)):
                 return False
-            dst, polite = target_of(lang), self.polite
+            dst, polite, gen = target_of(lang), self.polite, CANCEL["gen"]
             self._pre_text = text
 
             def voice(out):
-                # nicht für eine überholte Fassung und nicht bei anderen Zahlen (dann entscheidet recheck_numbers)
-                if text == self._pre_text and not numbers_differ(text, out):
-                    self.speaker.prefetch(self._polish(text, out, lang, dst, polite, "google"), dst)
+                # nicht für eine überholte Fassung, nicht nach „Pause“ und nicht bei anderen Zahlen (dann entscheidet
+                # recheck_numbers)
+                if text == self._pre_text and not getattr(self, "paused", False) and not numbers_differ(text, out):
+                    self.speaker.prefetch(self._polish(text, out, lang, dst, polite, "google"), dst, gen)
             _BG_POOL.submit(pretranslate, text, lang, dst, polite, voice)
             return True
         except Exception as e:                      # noqa: BLE001 – optional

@@ -89,15 +89,20 @@ def test_vorab_stimme_wird_uebernommen_und_ueberholte_beendet(monkeypatch):
     sp = d.Speaker.__new__(d.Speaker)
     sp.cond, sp.items, sp.busy = threading.Condition(), collections.deque(), False
     sp.eng = types.SimpleNamespace(tts="edge", mute=False, rate=0, voice_for=lambda lang: "v-" + lang)
-    sp.prefetch("I am tired.", "en")
-    sp.prefetch("I am tired and hungry.", "en")                     # weitergesprochen
-    sp.prefetch("I am tired and hungry.", "en")                     # gleiche Fassung: keine zweite Anfrage
+    gen = d.CANCEL["gen"]
+    sp.prefetch("I am tired.", "en", gen)
+    sp.prefetch("I am tired and hungry.", "en", gen)                # weitergesprochen
+    sp.prefetch("I am tired and hungry.", "en", gen)                # gleiche Fassung: keine zweite Anfrage
     assert len(made) == 2 and made[0].cancelled and not made[1].cancelled
     assert sp._prepare("I am tired and hungry.", "en", 0)[0] is made[1] and sp.ahead is None
     assert sp._prepare("I am tired and hungry.", "en", 0)[0] is made[2]
+    sp.prefetch("Something else.", "en", gen)
+    sp.flush()                                                      # Stopp: beenden, und danach nichts mehr anfordern
+    assert made[3].cancelled and sp.ahead is None
+    sp.prefetch("Something else.", "en", gen)
     sp.eng.mute = True
-    sp.prefetch("Something else.", "en")
-    assert len(made) == 3
+    sp.prefetch("Something else.", "en", d.CANCEL["gen"])
+    assert len(made) == 4
 
 
 def test_vorab_stimme_nur_fuer_die_neueste_fassung(monkeypatch):
@@ -107,13 +112,17 @@ def test_vorab_stimme_nur_fuer_die_neueste_fassung(monkeypatch):
     monkeypatch.setitem(d.PRIVATE, "on", False)
     e = d.Engine.__new__(d.Engine)
     e.translate_dir, e.polite = {}, "krub"
-    e.speaker = types.SimpleNamespace(prefetch=lambda text, lang: heard.append(text))
+    e.speaker = types.SimpleNamespace(prefetch=lambda text, lang, gen: heard.append(text))
     for text in ("I am tired", "I am tired and hungry", "I am tired and hungry"):    # weitergesprochen, dann Atmen
         assert e._pretranslate(text, "en")
     for voice, out in zip(jobs, ("ผมเหนื่อย", "ผมเหนื่อยและหิว", None)):       # die dritte entfällt (läuft schon)
         if out:
             voice(out)
     assert len(heard) == 1 and "หิว" in heard[0]
+    e.paused = True                                                 # „Pause“, während Google noch rechnet
+    jobs[-1]("ผมเหนื่อยและหิว")
+    assert len(heard) == 1
+    e.paused = False
     assert not e._pretranslate("Translator, pause", "en")                         # Sprachbefehle gehen nie hinaus
 
 

@@ -136,6 +136,9 @@ def test_pretranslate_respects_backoff_and_failure(monkeypatch):
     monkeypatch.setitem(d._PROV["google"], "until", time.monotonic() + 30)
     assert d.pretranslate("hello there", "en", "de") is False
     monkeypatch.setitem(d._PROV["google"], "until", 0.0)
+    monkeypatch.setattr(d, "MT_ORDER", ("mymemory", "google"))    # MyMemory zuerst gewählt: Google nicht vorher fragen
+    assert d.pretranslate("hello there", "en", "de") is False
+    monkeypatch.setattr(d, "MT_ORDER", ("google", "mymemory"))
 
     def boom(*a):
         raise RuntimeError("down")
