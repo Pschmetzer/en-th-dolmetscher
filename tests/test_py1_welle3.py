@@ -119,6 +119,7 @@ def test_old_cache_file_dropped(tmp_path, monkeypatch):
 
 def test_say_voice_list_refreshes_after_ttl(monkeypatch):
     import subprocess
+    import threading
     import types
     calls = []
     out = types.SimpleNamespace(stdout="Anna de_DE x\n")
@@ -128,5 +129,9 @@ def test_say_voice_list_refreshes_after_ttl(monkeypatch):
     d._say_voices()
     assert len(calls) == 1
     d._SAY_LIST["t"] -= d.SAY_LIST_TTL + 1
-    d._say_voices()
-    assert len(calls) == 2
+    gate, new = threading.Event(), types.SimpleNamespace(stdout="Petra de_DE x\n")
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: calls.append(1) or gate.wait(3) and new)
+    assert "Anna" in d._say_voices() and "Anna" in d._say_voices()      # der Satz wartet nicht auf `say`
+    gate.set()
+    [t.join(3) for t in threading.enumerate() if t.name == "voices"]
+    assert "Petra" in d._say_voices() and len(calls) == 2

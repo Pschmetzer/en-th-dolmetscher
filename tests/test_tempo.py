@@ -1,4 +1,5 @@
 """Tempo: kurzes Whisper-Fenster, Vorab-Kette (Erkennung -> Übersetzung -> Stimme), kurze Störgeräusche."""
+import asyncio
 import collections
 import queue
 import threading
@@ -7,6 +8,7 @@ import types
 import urllib.error
 
 import numpy as np
+import pytest
 
 import dolmetscher as d
 
@@ -153,32 +155,41 @@ def test_thai_stimme_doppelt_und_nach_fehlschlag_noch_einmal(monkeypatch):
     assert len(made) == 4
 
 
+def _voice_engine(monkeypatch):
+    monkeypatch.setattr(d, "emit", lambda *a, **k: None)
+    monkeypatch.setattr(d, "wait_quiet", lambda **k: 0.0)
+    monkeypatch.setattr(d, "run_cancellable", lambda *a, **k: None)
+    monkeypatch.setattr(d, "EDGE_FIRST", collections.deque())
+    e = d.Engine.__new__(d.Engine)
+    e.mute, e.tts, e.volume, e.rate, e.polite, e.voices = False, "edge", 1.0, 0, "ka", {}
+    return e
+
+
 def test_stumme_stimme_haelt_nicht_jeden_satz_auf(monkeypatch):
     waits, sound, ready = [], [], ["/tmp/x.aiff"]
-    local = types.SimpleNamespace(voice="Kanya", ready_path=lambda *a, **k: ready[0], cleanup=lambda: None)
+    local = types.SimpleNamespace(voice="Kanya", ready_path=lambda *a, **k: ready[0])
 
     def play(stream, volume, on_start=None, cancelled=None, deadline=None):
         waits.append(deadline)
         if not sound:
             raise RuntimeError("edge-tts lieferte keine Audiodaten")
         return {"first_chunk_s": 0.4, "cached": False}
+    e = _voice_engine(monkeypatch)
     monkeypatch.setattr(d, "edge_play", play)
-    monkeypatch.setattr(d, "emit", lambda *a, **k: None)
-    monkeypatch.setattr(d, "wait_quiet", lambda **k: 0.0)
-    monkeypatch.setattr(d, "run_cancellable", lambda *a, **k: None)
     monkeypatch.setattr(d.PLAYER, "run", lambda *a: 0)
-    monkeypatch.setattr(d, "EDGE_FIRST", collections.deque())
-    e = d.Engine.__new__(d.Engine)
-    e.mute, e.tts, e.volume, e.rate, e.polite, e.voices = False, "edge", 1.0, 0, "ka", {}
 
-    def wait(voice="th-TH-PremwadeeNeural"):
-        e.speak("ค่ะ", "th", stream=types.SimpleNamespace(voice=voice, cached=None), local=local)
+    def wait(voice="th-TH-PremwadeeNeural", came=None):              # came: s bis zum Ton, der den Wettlauf verlor
+        e.speak("ค่ะ", "th", local=local, stream=types.SimpleNamespace(
+            voice=voice, cached=None, t0=100.0, t_audio=came and 100.0 + came))
         return waits[-1]
     assert [wait(), wait(), wait(), wait()] == [d.TTS_RACE, d.TTS_RACE, 0.05, 0.05]
     assert wait("th-TH-NiwatNeural") == d.TTS_RACE                  # die andere Stimme ist nicht betroffen
     ready[0] = None
-    assert wait() == d.TTS_RACE                                     # ohne Ersatzstimme lohnt das Warten
-    ready[0] = "/tmp/x.aiff"
+    assert abs(wait() - d.TTS_RACE) < 0.01                          # ohne Ersatzstimme lohnt das Warten …
+    monkeypatch.setattr(d, "TTS_RACE", 0.2)
+    local.ready_path = lambda timeout=0.2, cancelled=None: time.sleep(timeout)
+    assert wait() == 0.05                                           # … aber nicht zweimal nacheinander
+    local.ready_path = lambda *a, **k: "/tmp/x.aiff"
 
     monkeypatch.setattr(d, "EdgeStream", lambda text, voice, rate: types.SimpleNamespace(
         voice=voice, cached=None, audio="erster Ton"))
@@ -186,15 +197,72 @@ def test_stumme_stimme_haelt_nicht_jeden_satz_auf(monkeypatch):
     sp.cond, sp.eng = threading.Condition(), e
     sp._local_voice = lambda s, lang, boost, audio: audio
     assert sp._prepare("ค่ะ", "th", 0)[1] is None                   # Ersatzstimme sofort rendern, nicht erst abwarten
-    monkeypatch.setattr(d, "VOICE_RETRY", 0)
-    assert wait() == d.TTS_RACE                                     # nach einer Weile wieder die volle Frist …
-    monkeypatch.setattr(d, "VOICE_RETRY", 120)
-    missed = dict(d.VOICE_MISS)
-    assert wait() == 0.05 and d.VOICE_MISS == missed                # … aber nur für einen Satz
-    sound.append(True)
-    wait()                                                          # Ton war rechtzeitig da: Ausfall vorbei
-    assert wait() == d.TTS_RACE
+    assert wait(came=3.0) == 0.05 and wait() == 0.05                # Ton viel zu spät: Ausfall dauert an
+    assert wait(came=0.1) == 0.05 and wait() == 0.2                 # wieder rechtzeitig: ab dem nächsten Satz Neural
     assert sp._prepare("ค่ะ", "th", 0)[1] == "erster Ton"
+    wait()
+    assert d.voice_silent("th-TH-PremwadeeNeural")
+    sound.append(True)
+    assert wait() == 0.05 and not d.voice_silent("th-TH-PremwadeeNeural")
+
+
+def test_stimme_kommt_nach_dem_ausfall_gleich_zurueck(monkeypatch):
+    pytest.importorskip("edge_tts")
+
+    async def ws(ssml, put, stopped):
+        await asyncio.sleep(0.2)
+        put(b"ton")
+        return True
+    e = _voice_engine(monkeypatch)
+    monkeypatch.setattr(d, "_ssml", lambda *a: "x")
+    monkeypatch.setattr(d, "_ws_speak", ws)
+    monkeypatch.setattr(d.PLAYER, "run", lambda *a: time.sleep(0.5))
+    monkeypatch.setitem(d.VOICE_MISS, "en-US-AriaNeural", 2)
+    e.speak("A new sentence.", "en", stream=d.EdgeStream("A new sentence.", "en-US-AriaNeural", "+5%"),
+            local=types.SimpleNamespace(voice="Samantha", ready_path=lambda *a, **k: "/tmp/x.aiff"))
+    assert not d.voice_silent("en-US-AriaNeural")
+
+
+def test_rueckstand_bekommt_auch_im_ersten_teil_beide_stimmen(monkeypatch):
+    monkeypatch.setattr(d, "emit", lambda *a, **k: None)
+    heard, st = [], types.SimpleNamespace(cancel=lambda: None)
+    lv = types.SimpleNamespace(cleanup=lambda: None)
+    sp = d.Speaker.__new__(d.Speaker)
+    sp._prepare = lambda text, lang, boost: (st, lv)
+    sp.eng = types.SimpleNamespace(mute=False, speak=lambda text, lang, stream=None, local=None, **k: heard.append(
+        (text, stream, local)))
+    sp._play_routed({"id": 1, "lang": "th", "kind": "speech", "parts": [("หนึ่ง", None), ("สอง", None)]})
+    assert heard == [("หนึ่ง", st, lv), ("สอง", st, lv)]
+
+
+def test_teilung_nach_10_s_entwertet_die_laufende_vorab_erkennung(monkeypatch):
+    n = d.StreamVAD.N
+    monkeypatch.setattr(d, "StreamVAD", type("VAD", (), {
+        "N": n, "reset": lambda self: None, "__call__": lambda self, f: 0.9 if f[0] > 0.01 else 0.0}))
+    monkeypatch.setattr(d, "tts_prepare_if_speaking", lambda: None)
+    for name, v in (("SILENCE_END", 0.8), ("PRE_AT", 0.2), ("MAX_UTT", 10.0), ("MIN_UTT", 0.3)):
+        monkeypatch.setattr(d, name, v)
+    monkeypatch.setitem(d.FAST, "pre", True)
+    frames = iter(range(int(11 * d.SR / n)))
+
+    def read():
+        t = next(frames, None)
+        if t is None:
+            return np.zeros(0, dtype=np.float32), 0.0
+        t *= n / d.SR                                               # die frühere Pause ist leiser: dort wird geteilt
+        return np.full(n, 0.0005 if 7.5 <= t < 7.8 else 0.002 if t >= 9.6 else 0.2, dtype=np.float32), t
+    got = []
+    d.segmenter(read, types.SimpleNamespace(qsize=lambda: 0, put=got.append))
+    got = [x for x in got if x]
+    head = next(x for x in got if not isinstance(x[0], str) and x[3] == "max")
+    pre = [x for x in got if isinstance(x[0], str) and x[1] == head[6]][-1]
+    assert len(head[0]) < len(pre[3])                               # Vorab-Erkennung kennt mehr als den Kopf
+    assert head[7] != pre[2] and d.pre_stale(pre[1], pre[2])
+
+
+def test_zahl_und_einheit_bleiben_in_einem_teil():
+    for text in ("เราต้องการแท็กซี่ไปสนามบินตอน 7 เช้าพรุ่งนี้เช้า", "ห้องนี้ราคาคืนละ ฿1,500 รวมอาหารเช้าแล้วครับ"):
+        assert not any(p[-1].isdigit() for p in d.speak_parts(text, "th")[:-1])
 
 
 def test_kurzes_geraeusch_haelt_die_ausgabe_nicht_auf(monkeypatch):

@@ -332,7 +332,7 @@ Neu:
 
 | Startargument | Steuerung | Bedeutung |
 |---|---|---|
-| `--tts-race S` (Standard 1.4, 0 = aus) | `tts_race` (float) | kommt die Neural-Stimme nicht in S Sekunden, spricht sofort die vorbereitete macOS-Stimme. Blieb dieselbe Stimme zweimal in Folge stumm, spricht die macOS-Stimme, sobald sie bereit ist; alle 2 min gilt einmal wieder die volle Frist, nach dem ersten Neural-Ton immer |
+| `--tts-race S` (Standard 1.4, 0 = aus) | `tts_race` (float) | kommt die Neural-Stimme nicht in S Sekunden, spricht sofort die vorbereitete macOS-Stimme. Blieb dieselbe Stimme zweimal in Folge stumm, spricht die macOS-Stimme, sobald sie bereit ist, bis der Neural-Ton wieder rechtzeitig kommt |
 | `--fast-endpoint` (Standard aus) | `fast_endpoint` (bool) | schnelles Satzende, **nur Englisch**: endet der vorab erkannte Text mit . ? ! (und ist sicher erkannt), nicht bis zur vollen Pause warten. Thai nie, weil ครับ/ค่ะ/นะ auch Teilsätze beenden. Standard aus, weil Whisper fast immer einen Punkt setzt und Sätze sonst bei kurzen Denkpausen zerteilt werden |
 | `--partial` | `partial` (bool) | Teiltext während des Sprechens (Standard aus) |
 

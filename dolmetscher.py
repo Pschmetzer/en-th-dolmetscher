@@ -84,6 +84,9 @@ VAD = {"start": 0.4, "keep": 0.25}
 NO_REP_PENALTY = frozenset({"zh", "ja", "ko", "id", "vi", "ms"})   # Sprachen mit gewollten Wiederholungen
 ASIAN_AS_TH = ("zh", "yue", "ja", "ko", "vi", "lo", "km", "my", "bo", "si")   # nur nicht-lateinische Schriften
 FOLDED_TH_LOGPROB = -0.6          # strenger, wenn Thai nur über diesen Umweg zustande kam (Rauschen)
+# Fast sicher erkannt sind diese aber wirklich die andere Sprache. Vietnamesisch, Lao, Khmer … nicht: Dafür hält Whisper
+# auch echtes Thai mit bis zu 0,99.
+FOREIGN_ASIAN, FOREIGN_P = frozenset({"zh", "yue", "ja", "ko"}), 0.97
 _IDS = itertools.count(1)
 
 
@@ -2767,6 +2770,18 @@ LAUGH.update({
 LAUGH_OUT = {"th": "555", "en": "haha", "de": "hahaha", "es": "jajaja", "fr": "haha", "pt": "kkkk", "id": "wkwk",
              "ru": "хаха", "zh": "哈哈", "ja": "あはは", "ko": "ㅋㅋ", "it": "ahah", "tr": "hahaha", "pl": "haha",
              "nl": "haha", "uk": "хаха", "vi": "haha", "ar": "هههه", "hi": "हाहा"}
+_SAID_DIGITS = re.compile(r"(?:(?:%s)\s*){6,}" % "|".join(_TH_DIG))
+
+
+def said_555(text):
+    """Gesprochenes ห้าห้าห้า ist Lachen (555), in einer Telefonnummer (ab sechs Ziffern am Stück) aber ein Teil davon.
+    Auch 1111 oder 000 darin werden Ziffern: squash_repeats kürzt sonst die Wiederholung."""
+    def digits(m):
+        d = "".join(str(_TH_DIG.index(w)) for w in re.findall("|".join(_TH_DIG), m[0]))
+        return d if re.search(r"(\d)\1\1", d) else m[0]
+    return re.sub(r"(?:ห้า\s*){3,}", "555", _SAID_DIGITS.sub(digits, text))
+
+
 # "555" ist im Thai Lachen – aber nicht als Preis, Zimmer-, Flug- oder Telefonnummer
 _NUM_BEFORE = re.compile(r"(?:ราคา|ห้อง|เบอร์|เลข(?:ที่)?|หมายเลข|เที่ยวบิน|โทร|ชั้น|ตึก|สาย|รถ|ซอย|บ้าน|โต๊ะ|ประตู|"
                          r"room|flight|number|no\.?|bus|gate|table|price|[#$฿€£])\s*$", re.I)
@@ -4269,24 +4284,27 @@ SAY_RETRY_S = 60.0                 # nach einem Fehlschlag von `say -v ?` so lan
 SAY_LIST_TTL = 600.0               # s: danach `say -v ?` neu lesen (neu installierte Premium-Stimmen)
 
 
+def _read_say_voices():
+    try:
+        out = subprocess.run([SAY, "-v", "?"], capture_output=True, text=True, timeout=10, env=_child_env()).stdout
+    except (subprocess.SubprocessError, OSError):
+        _SAY_LIST["fail_t"] = time.monotonic()
+        return
+    new = _SAY_LIST["out"] not in (None, out)   # Nutzer hat inzwischen eine bessere Stimme installiert: neu wählen
+    _SAY_LIST.update(out=out, fail_t=None, t=time.monotonic(), gen=_SAY_LIST.get("gen", 0) + new)     # (_say_voice)
+
+
 def _say_voices():
-    """`say -v ?` einmal abfragen (zwischengespeichert; Fehler -> leer, dann gilt die Tabellenstimme)."""
-    if _SAY_LIST["out"] is not None and time.monotonic() - _SAY_LIST.get("t", time.monotonic()) > SAY_LIST_TTL:
-        _SAY_LIST["out"] = None                         # Nutzer hat inzwischen eine bessere Stimme installiert?
-        _SAY_LIST["gen"] = _SAY_LIST.get("gen", 0) + 1  # bereits gemerkte Stimmen der Engine neu wählen (_say_voice)
+    """`say -v ?` einmal abfragen (zwischengespeichert; Fehler -> leer, dann gilt die Tabellenstimme). Das Auffrischen
+    nach SAY_LIST_TTL läuft im Hintergrund: Der Aufruf dauert 0,5 s, und davor stünde der Satz, der gerade dran ist."""
     if _SAY_LIST["out"] is None:
         t = _SAY_LIST["fail_t"]
-        if t is not None and time.monotonic() - t < SAY_RETRY_S:
-            return ""                                   # Fehlschlag gemerkt: nicht in jedem Satz 10 s warten
-        try:
-            _SAY_LIST["out"] = subprocess.run([SAY, "-v", "?"], capture_output=True, text=True, timeout=10,
-                                              env=_child_env()).stdout
-            _SAY_LIST["fail_t"] = None
-            _SAY_LIST["t"] = time.monotonic()
-        except (subprocess.SubprocessError, OSError):
-            _SAY_LIST["fail_t"] = time.monotonic()
-            return ""
-    return _SAY_LIST["out"]
+        if t is None or time.monotonic() - t >= SAY_RETRY_S:      # Fehlschlag gemerkt: nicht in jedem Satz 10 s warten
+            _read_say_voices()
+    elif time.monotonic() - _SAY_LIST["t"] > SAY_LIST_TTL:
+        _SAY_LIST["t"] = time.monotonic()
+        threading.Thread(target=_read_say_voices, name="voices", daemon=True).start()
+    return _SAY_LIST["out"] or ""
 
 
 def pick_voice(lang):
@@ -4350,6 +4368,13 @@ def accent_of(p):
             and p.get(other_lang("en"), 0.0) < 0.02):
         return top
     return None
+
+
+def asian_as_thai(p):
+    """Wahrscheinlichkeit asiatischer Sprachen, die als (leises) Thai zählt; 0, wenn eine davon fast sicher ist."""
+    if any(p.get(k, 0.0) >= FOREIGN_P for k in FOREIGN_ASIAN.difference(PAIR)):
+        return 0.0
+    return sum(p.get(k, 0.0) for k in ASIAN_AS_TH if k not in PAIR)
 
 
 def neither_pair_lang(pe, pt, role=None):
@@ -4634,7 +4659,8 @@ def split_sentences(s, lang, min_len=None):
     if len(s) < min_len:
         return [s]
     if lang == "th":   # Thai trennt Sätze/Phrasen mit Leerzeichen
-        parts = re.split(r"(?<=[฀-๿\d?!.？])\s+(?=[฀-๿])"                      # auch nach "?"/"!" (ไหมคะ? ต่อไป...)
+        # auch nach "?"/"!" (ไหมคะ? ต่อไป...), nie nach Ziffern: "3 โมงเย็น" und "1,500 บาท" gehören zusammen
+        parts = re.split(r"(?<=[฀-๿?!.？])\s+(?=[฀-๿])"
                          r"|(?<=[?!？！…])(?=[฀-๿])"                              # Runde 22: "?"/"!" ohne Leerzeichen
                          r"|(?<=[ก-๙])\s*\n+\s*(?=[ก-๙])", s)                      # Zeilenumbruch = Satzgrenze
         parts = [x for x in parts if x and x.strip()]
@@ -4699,14 +4725,20 @@ def looks_hallucinated(text, dur, segs, lang=None):
     return None
 
 
+# Antworten, die man wirklich dreimal sagt ("No, no, no."). „please“ und „hello“ fehlen absichtlich: So schreibt das
+# englische Modell ดีดีดี und ห้าห้าห้า.
+SAID_THRICE = frozenset(("no yes yeah ok okay stop wait go sorry "
+                         "zero one two three four five six seven eight nine").split())
+
+
 def looks_like_laugh_noise(text, dur, lp):
     """Gelächter/Kichern erkennt Whisper als Wörter ("Recover, recover, recover.", "Be loud."): kurzer Ausbruch,
     dasselbe Wort mehrfach und unsicher. Kurze echte Sätze bleiben unberührt."""
-    words = re.findall(r"\w+", text.lower())
+    words = re.findall(r"[\w\u0e00-\u0e7f]+", text.lower())      # \w allein trennt ไม่ไม่ไม่ an den Tonzeichen
     if not words or not isinstance(dur, (int, float)) or dur > 3.0:
         return False
     if len(words) >= 3 and len(set(words)) <= max(1, len(words) // 3) and lp < -0.3:
-        return True                          # dasselbe Wort mehrfach im kurzen Ausbruch
+        return not all(w in SAID_THRICE or w.isdigit() for w in words)
     return False
 
 
@@ -5346,15 +5378,14 @@ def adaptive_race(base, samples, min_samples=8):
 
 
 TTS_RACE = 1.4                         # s: kommt die Neural-Stimme nicht, spricht die vorbereitete macOS-Stimme
-VOICE_MISS = {}                        # Neural-Stimme -> (Sätze in Folge ohne Ton, Zeitpunkt des letzten)
-VOICE_RETRY = 120                      # s: danach bekommt eine stumme Stimme wieder einmal die volle Frist
+VOICE_MISS = {}                        # Neural-Stimme -> Sätze in Folge ohne rechtzeitigen Ton
 
 
 def voice_silent(voice):
     """Blieb diese Neural-Stimme zuletzt zweimal in Folge stumm (Ausfall beim Anbieter)? Dann spricht die Ersatzstimme,
-    sobald sie bereit ist, statt bei jedem Satz erst die ganze Frist abzuwarten."""
-    n, t = VOICE_MISS.get(voice, (0, 0.0))
-    return n >= 2 and time.monotonic() - t < VOICE_RETRY
+    sobald sie bereit ist, statt bei jedem Satz erst die ganze Frist abzuwarten. Die Anfrage läuft daneben weiter
+    (EdgeStream.watch): Kommt ihr Ton wieder rechtzeitig, ist der Ausfall vorbei."""
+    return VOICE_MISS.get(voice, 0) >= 2
 
 
 class StreamQueue(queue.Queue):
@@ -5365,6 +5396,8 @@ class StreamQueue(queue.Queue):
 class EdgeStream:
     """edge-tts-Anfrage, die sofort startet (Vorab-Laden, während noch etwas anderes spricht).
     Abgespielt wird später mit edge_play(). Bereits gehörte kurze Sätze kommen aus dem Cache."""
+    t_audio = None                                 # Zeitpunkt des ersten Tons
+    watch = False                                  # True: nach verpasster Frist weiterlaufen lassen (voice_silent)
 
     def __init__(self, text, voice, rate):
         self.text, self.voice, self.rate = text, voice, rate
@@ -5404,6 +5437,7 @@ class EdgeStream:
 
         def put(data):
             got["n"] += 1
+            self.t_audio = self.t_audio or time.time()
             self.audio.set()
             q.put(data)
 
@@ -5473,7 +5507,8 @@ class EdgeStream:
                 self.hedged = True
             if not self.qs:
                 break
-        self.cancel()
+        if not self.watch:
+            self.cancel()
         raise (errs[-1] if errs and errs[-1] else RuntimeError("edge-tts lieferte keine Audiodaten"))
 
     def cancel(self):
@@ -5717,9 +5752,7 @@ class LocalVoice:
     def __init__(self, text, voice, rate_pct, audio=None):
         self.done = threading.Event()
         self.dropped = threading.Event()        # cleanup() vor dem Start: gar nicht erst rendern
-        fd, self.path = tempfile.mkstemp(prefix="dolmetscher_race_", suffix=".aiff", dir=private_tmp())
-        os.close(fd)
-        _rm_quiet(self.path)
+        self.path = None
         self.voice = voice
         gen = CANCEL["gen"]
 
@@ -5736,6 +5769,10 @@ class LocalVoice:
                     # Hat die Neural-Stimme inzwischen Ton geliefert (Normalfall), wird nichts gebraucht.
                     if self.dropped.is_set() or (audio is not None and audio.is_set()):
                         return
+                    # erst hier, nicht im Arbeits-Thread: ein voller Temp-Ordner braucht dafür Sekunden (gemessen 5–46)
+                    fd, self.path = tempfile.mkstemp(prefix="dolmetscher_race_", suffix=".aiff", dir=private_tmp())
+                    os.close(fd)
+                    _rm_quiet(self.path)
                     rc = run_cancellable(say_cmd(voice, rate_pct, self.path, text), cancelled=cancelled)
                     if rc != 0:                         # Abbruch, Zeitüberschreitung, Fehler: halbe Datei nie abspielen
                         _rm_quiet(self.path)
@@ -5747,7 +5784,7 @@ class LocalVoice:
                 log({"tts": "lokal-vorab-fehler", "err": _errtxt(e)})
             finally:
                 self.done.set()
-                if self.dropped.is_set():               # cleanup() kam vor dem Ende des Renderns
+                if self.dropped.is_set() and self.path:     # cleanup() kam vor dem Ende des Renderns
                     _rm_quiet(self.path)
         threading.Thread(target=run, name="say-prerender", daemon=True).start()
 
@@ -5764,13 +5801,13 @@ class LocalVoice:
         while not self.done.wait(min(0.05, max(0.0, end - time.monotonic()))):
             if (cancelled and cancelled()) or time.monotonic() >= end:
                 return None
-        return self.path if os.path.exists(self.path) and os.path.getsize(self.path) > 0 else None
+        return self.path if self.path and os.path.exists(self.path) and os.path.getsize(self.path) > 0 else None
 
     def cleanup(self):
         """Datei löschen, sobald das Rendern fertig ist – ohne Wartethread je Teilsatz: ist es schon fertig, jetzt,
         sonst räumt der Render-Thread selbst auf (siehe run())."""
         self.dropped.set()
-        if self.done.is_set():
+        if self.done.is_set() and self.path:
             _rm_quiet(self.path)
 
 
@@ -6076,6 +6113,9 @@ class Speaker:
                 if cancelled():
                     interrupted = CANCEL["gen"] != g or bool(self.eng.mute)   # stumm: nicht gesprochen = unterbrochen
                     break
+                if stream is None and locals_[i] is None:        # wegen Rückstand nicht vorab angefragt (add)
+                    stream, locals_[i] = self._prepare(text, it["lang"], boost)
+                    parts[i] = (text, stream)
                 if i + 1 < len(parts) and parts[i + 1][1] is None and locals_[i + 1] is None:
                     nxt, loc = self._prepare(parts[i + 1][0], it["lang"], boost)   # nächsten Teil vorab
                     parts[i + 1], locals_[i + 1] = (parts[i + 1][0], nxt), loc
@@ -6621,12 +6661,13 @@ class Engine:
                 if stream is None:
                     voice = self.voice_for(lang)
                     stream = EdgeStream(text, voice, f"{_clamp_rate(5 + self.rate + boost):+d}%")
-                race = None
+                race = limit = None
                 if local and TTS_RACE > 0:      # offline gemerkt: nur kurz probieren, dann gleich lokal
                     race = (adaptive_race(TTS_RACE, EDGE_FIRST) if NET.get("tts", True)
                             else min(TTS_RACE, TTS_OFFLINE_PROBE))
-                    if voice_silent(voice) and local.ready_path(race, cancelled):
-                        race = 0.05             # Neural nur noch, wenn ihr Ton schon da ist
+                    if voice_silent(voice):     # warten, bis die Ersatzstimme bereit ist; Neural nur, wenn schon da
+                        limit, stream.watch, t1 = race, True, time.monotonic()
+                        race = 0.05 if local.ready_path(race, cancelled) else max(0.05, race - time.monotonic() + t1)
                 st = edge_play(stream, self.volume, on_start_part, cancelled, deadline=race)
                 if "first_chunk_s" in st and not st.get("cached"):
                     # nur eine echte Antwort des Servers beweist „online“ (Cache-Satz und Abbruch vor dem ersten Ton
@@ -6647,8 +6688,8 @@ class Engine:
                 # bloß zu langsam (Frist ohne Fehler) zählt nicht
                 if is_offline_error(e) or (not local and not isinstance(e, OSError)):   # OSError: Player/Temp
                     net_state("tts", False)
-                elif local and not voice_silent(voice):       # kurze Proben verlängern den Ausfall nicht
-                    VOICE_MISS[voice] = (VOICE_MISS.get(voice, (0, 0.0))[0] + 1, time.monotonic())
+                elif local:
+                    VOICE_MISS[voice] = VOICE_MISS.get(voice, 0) + 1
             if local:                            # Wettlauf verloren: vorbereitete macOS-Stimme sofort
                 path = local.ready_path(cancelled=cancelled)
                 if path and not (cancelled and cancelled()):
@@ -6660,6 +6701,8 @@ class Engine:
                     if on_start:
                         on_start(round(time.time() - t, 2))
                     PLAYER.run(file_play_cmd(path, self.volume))
+                    if limit and stream.t_audio and stream.t_audio - stream.t0 <= limit:
+                        VOICE_MISS.pop(voice, None)      # ihr Ton kam wieder rechtzeitig: ab dem nächsten Satz Neural
                     return
                 if cancelled and cancelled():    # Stopp im Wettlauf: keine Ersatzstimme melden, nichts neu rendern
                     return
@@ -7040,7 +7083,7 @@ class Engine:
             eff, all_, folded = dict(raw), dict(raw), False
             if fold_to:
                 o = other_lang(fold_to)
-                asian = sum(p.get(k, 0.0) for k in fold_keys)
+                asian = asian_as_thai(p)
                 all_[fold_to] = raw[fold_to] + asian      # für die Sprach-Sperre „nur die andere Sprache“
                 if self.lock != o:
                     if asian > 0 and raw[fold_to] < 0.3 and asian > raw[o]:
@@ -7067,7 +7110,7 @@ class Engine:
         except Exception as e:
             log({"second_look": "fehler", "err": _errtxt(e)})
         # für den Profil-Prior: asiatische Labels zählen als Thai (sonst greift „klar andere Sprache“)
-        if fold_to and self.lock != other_lang(fold_to):
+        if fold_to and self.lock != other_lang(fold_to) and asian_as_thai(p):
             probs = [(fold_to if k in fold_keys else k, v) for k, v in probs]
         info.update(p_en=round(p.get("en", 0.0), 3), p_th=round(p.get("th", 0.0), 3),
                     p_th_eff=round(eff.get("th", p.get("th", 0.0)), 3), folded=folded,
@@ -7199,7 +7242,7 @@ class Engine:
             text = ""
         if text:
             if lang == "th":
-                text = re.sub(r"(?:ห้า\s*){3,}", "555", text)   # gesprochenes 555 = Lachen
+                text = said_555(text)
             sq = squash_repeats(text)
             if sq != text:
                 info["squashed"] = True
@@ -7440,7 +7483,7 @@ class Engine:
         if not text:
             return ""
         if lang == "th":
-            text = re.sub(r"(?:ห้า\s*){3,}", "555", text)
+            text = said_555(text)
         sq = squash_repeats(text)
         hall = looks_hallucinated(sq, audio.size / SR, segs, lang)
         if hall == "wiederholung" and sq != text:
@@ -7456,7 +7499,7 @@ class Engine:
         p = dict(probs)
         pv = {k: p.get(k, 0.0) for k in PAIR[:2]}
         if "th" in PAIR and self.lock != other_lang("th"):
-            pv["th"] += sum(p.get(k, 0.0) for k in ASIAN_AS_TH if k not in PAIR)
+            pv["th"] += asian_as_thai(p)
         return pv
 
     def _guess_lang(self, probs):
@@ -7509,7 +7552,7 @@ class Engine:
         early = bool(FAST["endpoint"] and early_end_ok(res[0], lang, res[1]))
         # Runde 23: Google schon jetzt, solange der Sprecher Luft holt; nicht für Sätze, die process() verwirft
         p, dur, lp = dict(best), len(a) / SR, res[1] or 0.0
-        asian = sum(p.get(k, 0.0) for k in ASIAN_AS_TH if k not in PAIR)        # zählen als Thai, wie in process()
+        asian = asian_as_thai(p)
         folded = lang == "th" and p.get("th", 0.0) < 0.3 and asian > p.get(other_lang("th"), 0.0)
         other = other_lang(self.lock) if self.lock in PAIR else None
 
@@ -8801,6 +8844,8 @@ def segmenter(read, utts, sess=0, on_end=None):
                 head, tail = buf[:cut], buf[cut:]
                 log({"segment": {"cut": "max", "len_s": round(len(head) * fdur, 2),
                                  "rest_s": round(len(tail) * fdur, 2)}})
+                version += 1                    # eine noch laufende Vorab-Erkennung kennt nur den ungeteilten Puffer
+                pre_mark(uid, version)
                 put(head, "max", len(head) * fdur)
                 with _PRE_LOCK:                 # Vorab-Erkennung galt dem ungeteilten Puffer: nicht für den Kopf nutzen
                     PRE.pop(uid, None)
@@ -9899,6 +9944,7 @@ if __name__ == "__main__":
             or a.profile_polite is not None or getattr(a, "reset_learning", None)):
         profile_cli(a)
         sys.exit(0)
+    threading.Thread(target=private_tmp, name="tmp-dir", daemon=True).start()     # vor dem ersten Satz, kann dauern
     if a.tts == "edge" and not a.mute and not PRIVATE["on"]:
         tts_warmup()                            # parallel zum Laden des Modells
     edge_tts_selftest()                # Nr. 20: Schnellweg der Neural-Stimme früh prüfen (nur Log)

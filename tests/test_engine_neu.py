@@ -554,6 +554,13 @@ def test_zweite_sprachpruefung_rettet_englisch_mit_akzent():
 
         def detect_language(self, audio=None, language_detection_segments=2):
             return self.lang, 0.95, [(self.lang, 0.95), ("en", 0.02)]
+
+    class Asian:
+        def __init__(self, lang, p):
+            self.probs = [(lang, p), ("th", 0.001)]
+
+        def detect_language(self, audio=None, language_detection_segments=2):
+            return *self.probs[0], self.probs
     e.m_det, e.m = Clear("de"), Big([("de", 0.8), ("en", 0.13)])
     e.process(audio, speak=False, uid="u3")
     assert ("deliver", "u3", "Where is the station?") in calls
@@ -581,6 +588,20 @@ def test_zweite_sprachpruefung_rettet_englisch_mit_akzent():
     e.prerecognize("u4", 0, audio)
     assert e.process(audio, speak=False, uid="u4", version=0) is None
     assert calls.count("detect2") == 1 and not any(c[0] in ("deliver", "vorab") for c in calls if isinstance(c, tuple))
+    # fast sicheres Japanisch ist kein leises Thai: verworfen, nichts geht vorab an Google
+    calls.clear()
+    e._stt = lambda a, lang, **k: ("ขอโทษครับนี่คือเท่าไหร่ครับ", -0.35, [])
+    e.m_det = Asian("ja", 0.987)
+    e.prerecognize("u6", 0, audio)
+    assert e.process(audio, speak=False, uid="u6", version=0) is None
+    assert not any(c[0] in ("deliver", "vorab") for c in calls if isinstance(c, tuple))
+    # … weniger sicher oder Vietnamesisch bleibt Thai: So hört Whisper leises Thai
+    for lang, p in (("ja", 0.9), ("vi", 0.99)):
+        calls.clear()
+        e.m_det = Asian(lang, p)
+        e.process(audio, speak=False, uid="u7")
+        assert ("deliver", "u7", "ขอโทษครับนี่คือเท่าไหร่ครับ") in calls
+    e._stt = stt
     # klar fremde Sprache ohne Verwechslungsgefahr: keine zweite Prüfung (kostet nur Zeit)
     calls.clear()
     e.m_det = Clear("ar")
