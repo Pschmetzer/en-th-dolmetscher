@@ -7495,13 +7495,16 @@ class Engine:
         asian = sum(p.get(k, 0.0) for k in ASIAN_AS_TH if k not in PAIR)        # zählen als Thai, wie in process()
         folded = lang == "th" and p.get("th", 0.0) < 0.3 and asian > p.get(other_lang("th"), 0.0)
         other = other_lang(self.lock) if self.lock in PAIR else None
-        if (CANCEL["gen"] == gen                    # inzwischen gestoppt: nichts mehr hinausschicken
-                and (sum(self._pair_p(best).values()) >= MIN_LANG_P or (probs2 and accent_of(dict(probs2))))
+
+        def live():
+            """Falsch, sobald gestoppt oder weitergesprochen wurde: Den halben Satz braucht dann niemand mehr."""
+            return CANCEL["gen"] == gen and not pre_stale(uid, version)
+        if (live() and (sum(self._pair_p(best).values()) >= MIN_LANG_P or (probs2 and accent_of(dict(probs2))))
                 and (other is None or p.get(other, 0.0) + (asian if other == "th" else 0.0) <= 0.5)
                 and lp >= (FOLDED_TH_LOGPROB if folded else MIN_LOGPROB.get(lang, -1.0)) and not is_junk(res[0])
                 and not looks_hallucinated(res[0], dur, res[2], lang)
                 and not looks_like_laugh_noise(res[0], dur, lp) and not is_echo(res[0], lang)):
-            self._pretranslate(res[0], lang)
+            self._pretranslate(res[0], lang, live)
         if early:
             with _PRE_LOCK:
                 EARLY_END[uid] = version
@@ -7509,7 +7512,7 @@ class Engine:
                     EARLY_END.pop(next(iter(EARLY_END)))
         log({"pre": {"id": uid, "v": version, "lang": lang, "s": round(time.monotonic() - t, 2), "early": early}})
 
-    def _pretranslate(self, text, lang):
+    def _pretranslate(self, text, lang, live=lambda: True):
         """Vorab-Übersetzung (nur freie Anbieter, Hintergrund) in den Cache: trifft der fertige Satz denselben Text,
         entfällt die Wartezeit; mit Claude dient sie als sofortiger Ersatz, wenn Claude den Hedge überschreitet.
         Mit der Übersetzung wird gleich die Stimme angefordert (Speaker.prefetch)."""
@@ -7526,7 +7529,7 @@ class Engine:
             self._pre_text = text
 
             def wanted():
-                return CANCEL["gen"] == gen and not getattr(self, "paused", False)
+                return live() and CANCEL["gen"] == gen and not getattr(self, "paused", False)
 
             def voice(out):
                 # nicht für eine überholte Fassung und nicht bei anderen Zahlen (dann entscheidet recheck_numbers)

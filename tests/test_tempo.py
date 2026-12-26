@@ -126,8 +126,11 @@ def test_vorab_stimme_nur_fuer_die_neueste_fassung(monkeypatch):
     jobs[-1][4]("ผมเหนื่อยและหิว")
     e.paused = False
     assert len(heard) == 1 and d.pretranslate(*jobs[-1]) and len(heard) == 2
-    d.CANCEL["gen"] += 1                                            # Stopp oder „clear“ ebenso
     d._CACHE.clear()
+    assert e._pretranslate("I am tired and hungry", "en", lambda: False)          # inzwischen weitergesprochen
+    assert not d.pretranslate(*jobs[-1]) and len(heard) == 2
+    jobs.pop()
+    d.CANCEL["gen"] += 1                                            # Stopp oder „clear“ ebenso
     assert not d.pretranslate(*jobs[-1]) and len(heard) == 2
     assert not e._pretranslate("Translator, pause", "en")                         # Sprachbefehle gehen nie hinaus
     monkeypatch.setattr(d, "PAIR", ["de", "th"])
