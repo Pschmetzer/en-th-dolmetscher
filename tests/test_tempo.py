@@ -4,6 +4,7 @@ import queue
 import threading
 import time
 import types
+import urllib.error
 
 import numpy as np
 
@@ -42,6 +43,34 @@ def test_fertiger_satz_wartet_auf_laufende_vorab_uebersetzung(monkeypatch):
     pre.join(3)
     assert (out[0] if isinstance(out, tuple) else out) == "ห้องน้ำอยู่ที่ไหน"
     assert calls == [args[0]] and order == ["stimme", "satz"] and not d._PRE_RUN
+
+
+def test_google_sperre_macht_pause_und_vorab_anfragen_sind_begrenzt(monkeypatch):
+    calls, events = [], []
+
+    def google(text, src, dst):
+        calls.append(text)
+        if sperre:
+            raise urllib.error.HTTPError("u", 302, "Found", {"Location": "https://www.google.com/sorry/index?x"}, None)
+        return "ครับ"
+    monkeypatch.setattr(d, "google_translate", google)
+    monkeypatch.setattr(d, "mymemory_translate", lambda *a: "ห้องน้ำอยู่ที่ไหน")
+    monkeypatch.setattr(d, "emit", lambda ev, **k: events.append(ev))
+    monkeypatch.setattr(d, "_CACHE", collections.OrderedDict())
+    monkeypatch.setitem(d.LLM, "on", False)
+    monkeypatch.setitem(d.PRIVATE, "on", False)
+    sperre, meta = True, {}
+    assert not d.pretranslate("Where is the toilet?", "en", "th")
+    d._translate("Where is the toilet?", "en", "th", meta=meta)
+    # kein zweites Anklopfen, kein falscher WLAN-Hinweis
+    assert len(calls) == 1 and meta["provider"] == "mymemory" and events == []
+    assert 50 < d._PROV["google"]["until"] - time.monotonic() <= 60
+    d.reset_net_backoff()
+    calls.clear()
+    sperre = False
+    for i in range(d.PRE_PER_MIN + 5):
+        d.pretranslate(f"Sentence number {i}", "en", "th")
+    assert len(calls) == d.PRE_PER_MIN
 
 
 def test_vorab_stimme_wird_uebernommen_und_ueberholte_beendet(monkeypatch):

@@ -1677,6 +1677,7 @@ def reset_net_backoff():
         for v in _PROV.values():
             v.update(until=0.0, fails=0)
         _OFFLINE["until"] = 0.0
+    _PRE_SENT.clear()
 
 
 def _retry_after(e, default=30.0):
@@ -1706,7 +1707,12 @@ def _captive_hint():
 def _note_fail(name, e):
     """Anbieter nach Netz-/Limit-Fehlern aussetzen; inhaltliche Fehler (ValueError …) zählen nicht."""
     cause = e.__cause__ if isinstance(e, RuntimeError) and e.__cause__ is not None else e
-    if isinstance(cause, NotJSON) or (isinstance(cause, urllib.error.HTTPError) and 300 <= cause.code < 400):
+    if isinstance(cause, urllib.error.HTTPError) and "/sorry/" in ((cause.headers or {}).get("Location") or ""):
+        # Google hält den Anschluss für automatisiert (zu viele Anfragen). Die Sperre endet erst, wenn Ruhe ist.
+        with _BACKOFF_LOCK:
+            n = _PROV[name]["fails"] = _PROV[name]["fails"] + 1
+        wait = min(60.0 * n, 300.0)
+    elif isinstance(cause, NotJSON) or (isinstance(cause, urllib.error.HTTPError) and 300 <= cause.code < 400):
         # HTML/Weiterleitung von einem API-Host: typisch für ein Captive Portal (Hotel-/Flughafen-WLAN)
         wait = 15.0
         _captive_hint()
@@ -3159,6 +3165,7 @@ def _translate(text, src, dst, history=(), alts=(), polite="krub", meta=None):
     use_llm = (LLM["on"] and time.monotonic() >= LLM["skip_until"] and llm_available() and not llm_over_budget()
                and _llm_gate())
     key = _cache_key(text, src, dst, use_llm, polite)
+    deadline = time.monotonic() + TRANSLATE_BUDGET
     running = None if use_llm else _PRE_RUN.get(key)
     if running is not None:                     # dieselbe Anfrage läuft schon vorab: abwarten statt doppelt fragen
         running.wait(PRE_JOIN_S)
@@ -3170,7 +3177,6 @@ def _translate(text, src, dst, history=(), alts=(), polite="krub", meta=None):
         meta.update(provider=hit[1], cached=True)
         return hit[0]
     out, fut = None, None
-    deadline = time.monotonic() + TRANSLATE_BUDGET
     mt_fut = mt_meta = None
     if use_llm:
         fut = _claude_async(text, src, dst, history, alts, polite)
@@ -6335,6 +6341,8 @@ PRETRANSLATE = {"on": True}
 _PRE_TR = threading.BoundedSemaphore(2)           # überholte und aktuelle Fassung dürfen sich überschneiden
 _PRE_RUN = {}                                     # Cache-Schlüssel -> Event der laufenden Vorab-Übersetzung
 PRE_JOIN_S = 1.5                                  # s, die der fertige Satz auf seine laufende Vorab-Übersetzung wartet
+PRE_PER_MIN = 20                                  # Vorab-Anfragen je Minute: viele Sprechpausen dürfen Googles Sperre
+_PRE_SENT = collections.deque(maxlen=PRE_PER_MIN)          # (siehe _note_fail) nicht auslösen
 PRETRANSLATE_MAX_CHARS = 400
 
 
@@ -6359,8 +6367,11 @@ def pretranslate(text, src, dst, polite="krub", then=None):
     now = time.monotonic()
     if now < _OFFLINE["until"] or now < _PROV["google"]["until"] or key in _PRE_RUN:
         return False
+    if len(_PRE_SENT) == PRE_PER_MIN and now - _PRE_SENT[0] < 60.0:
+        return False
     if not _PRE_TR.acquire(blocking=False):
         return False
+    _PRE_SENT.append(now)
     done = _PRE_RUN[key] = threading.Event()
     try:
         out = _mt(google_translate, text, src, dst)
@@ -6371,8 +6382,10 @@ def pretranslate(text, src, dst, polite="krub", then=None):
         if then:
             then(out)
         return True
-    except Exception as e:                             # noqa: BLE001 – spekulativ: kein Backoff, nur Log
+    except Exception as e:                             # noqa: BLE001 – spekulativ: Netzfehler nur ins Log
         log({"pre": "vorab-übersetzung", "err": _errtxt(e)})
+        if isinstance(e, urllib.error.HTTPError):      # Google lehnt ab: der fertige Satz fragt nicht noch einmal
+            _note_fail("google", e)
         return False
     finally:
         _PRE_TR.release()

@@ -317,7 +317,8 @@ Neu:
 - Vorab-Erkennung (`--no-pre` schaltet aus): nach 0,2 s Pause wird schon erkannt; ist die Äußerung
   bei der vollen Pause unverändert, wird das Ergebnis wiederverwendet. Die Erkennung selbst ändert sich nicht.
   Übersetzt nicht Claude, werden gleich danach auch die Übersetzung und der Anfang der Neural-Stimme angefordert;
-  der fertige Satz übernimmt beides, wenn der Text gleich geblieben ist (nicht im Privatmodus).
+  der fertige Satz übernimmt beides, wenn der Text gleich geblieben ist (nicht im Privatmodus; höchstens 20 je Minute,
+  sonst sperrt Google den Anschluss leichter).
 - Danach kommen wie bisher `thinking` → `utt`/`dropped` mit derselben `id`.
 
 ### Latenz
@@ -564,7 +565,7 @@ durch (`0` = nie löschen, Ungültiges: `error` `history_days_invalid`).
 | `control_invalid` | `key`, `reason` (`value`) | Ein **bekanntes** Steuerfeld hatte einen ungültigen Wert (falscher Typ, unbekannte Auswahl: `lang`, `polite`, `sensitivity`, `style`, `catch_up`; nicht numerische Zahlenfelder wie `rate`, `volume`, `silence`, `tts_race`, `let_finish`, `llm_budget`, `beam`). Der Rest der Zeile wird trotzdem angewendet. Früher still ignoriert bzw. `TypeError` bei Liste/Objekt |
 | `overrun` | `frames`, `total` | Mikrofon-Puffer übergelaufen: Audio-Blöcke gingen verloren (Lücke mitten im Wort bei CPU-Spitze). Höchstens alle 5 s |
 | `profiles_skipped` | `skipped` (`[{name, reason}]`, höchstens 10) | Stimmprofile, die nicht geladen wurden (anderes Erkennungsmodell, ungültig); die Stimmerkennung läuft dafür nicht |
-| `captive_portal` | `msg`, `url` (Test-URL zum Öffnen des Portals) | Ein API-Host lieferte HTML bzw. eine Weiterleitung (Anmeldeseite im Hotel-/Flughafen-WLAN). Höchstens einmal je Minute; der Anbieter pausiert dann 15 s, statt jeden Satz zu versuchen. Die App kann „Im WLAN anmelden“ zeigen. Bewusst kein `error` (ältere Apps kennen den Code nicht) |
+| `captive_portal` | `msg`, `url` (Test-URL zum Öffnen des Portals) | Ein API-Host lieferte HTML bzw. eine Weiterleitung (Anmeldeseite im Hotel-/Flughafen-WLAN). Höchstens einmal je Minute; der Anbieter pausiert dann 15 s, statt jeden Satz zu versuchen. Nicht bei Googles Sperrseite für zu viele Anfragen (`/sorry/`): dann pausiert Google 1 bis 5 min, MyMemory übersetzt. Die App kann „Im WLAN anmelden“ zeigen. Bewusst kein `error` (ältere Apps kennen den Code nicht) |
 | `llm_budget_warn` | `usd`, `limit` | einmal je Monat bei 80 % des `llm_budget`-Limits (davor kam nur die Meldung beim Erreichen) |
 
 `state` (Antwort auf `get_state`) enthält zusätzlich `silence`, `sensitivity` (`low`\|`normal`\|`high`),
