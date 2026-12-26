@@ -6350,11 +6350,11 @@ _PRE_SENT = collections.deque(maxlen=PRE_PER_MIN)          # (siehe _note_fail) 
 PRETRANSLATE_MAX_CHARS = 400
 
 
-def pretranslate(text, src, dst, polite="krub", then=None):
+def pretranslate(text, src, dst, polite="krub", then=None, wanted=None):
     """Vorab-Übersetzung mit Google in den Cache (Schlüssel der freien Anbieter). Kein Claude, keine Ereignisse,
-    kein net_state: nur still zwischenspeichern. `then(Übersetzung)` läuft, bevor ein wartender Satz weitergeht.
-    -> True, wenn etwas gemerkt wurde."""
-    if PRIVATE["on"] or MT_ORDER[0] != "google":       # MyMemory zuerst gewählt: Google nicht vorher fragen
+    kein net_state: nur still zwischenspeichern. `then(Übersetzung)` läuft, bevor ein wartender Satz weitergeht;
+    `wanted()` falsch = inzwischen gestoppt. -> True, wenn etwas gemerkt wurde."""
+    if PRIVATE["on"] or MT_ORDER[0] != "google" or (wanted and not wanted()):    # MyMemory zuerst: Google nie vorher
         return False
     text = strip_fillers(text or "", src).strip()
     if not text or len(text) > PRETRANSLATE_MAX_CHARS:
@@ -7491,11 +7491,13 @@ class Engine:
                 PRE.pop(next(iter(PRE)))
         early = bool(FAST["endpoint"] and early_end_ok(res[0], lang, res[1]))
         # Runde 23: Google schon jetzt, solange der Sprecher Luft holt; nicht für Sätze, die process() verwirft
-        pv, dur, lp = self._pair_p(best), len(a) / SR, res[1] or 0.0
-        folded = lang == "th" and dict(best).get("th", 0.0) < 0.3
+        p, dur, lp = dict(best), len(a) / SR, res[1] or 0.0
+        asian = sum(p.get(k, 0.0) for k in ASIAN_AS_TH if k not in PAIR)        # zählen als Thai, wie in process()
+        folded = lang == "th" and p.get("th", 0.0) < 0.3 and asian > p.get(other_lang("th"), 0.0)
+        other = other_lang(self.lock) if self.lock in PAIR else None
         if (CANCEL["gen"] == gen                    # inzwischen gestoppt: nichts mehr hinausschicken
-                and (sum(pv.values()) >= MIN_LANG_P or (probs2 and accent_of(dict(probs2))))
-                and (self.lock not in PAIR or pv[other_lang(self.lock)] <= 0.5)
+                and (sum(self._pair_p(best).values()) >= MIN_LANG_P or (probs2 and accent_of(dict(probs2))))
+                and (other is None or p.get(other, 0.0) + (asian if other == "th" else 0.0) <= 0.5)
                 and lp >= (FOLDED_TH_LOGPROB if folded else MIN_LOGPROB.get(lang, -1.0)) and not is_junk(res[0])
                 and not looks_hallucinated(res[0], dur, res[2], lang)
                 and not looks_like_laugh_noise(res[0], dur, lp) and not is_echo(res[0], lang)):
@@ -7518,17 +7520,19 @@ class Engine:
                     or lang not in PAIR or getattr(self, "paused", False) or _backlog() >= DEGRADE_AT
                     or not self.translate_dir.get(lang, True)
                     or time.monotonic() < getattr(self, "awake_until", 0.0)          # Sprachbefehl: nie übersetzen
-                    or (lang == "en" and match_wake(text) is not None)):
+                    or match_wake(text) is not None):
                 return False
             dst, polite, gen = target_of(lang), self.polite, CANCEL["gen"]
             self._pre_text = text
 
+            def wanted():
+                return CANCEL["gen"] == gen and not getattr(self, "paused", False)
+
             def voice(out):
-                # nicht für eine überholte Fassung, nicht nach „Pause“ und nicht bei anderen Zahlen (dann entscheidet
-                # recheck_numbers)
-                if text == self._pre_text and not getattr(self, "paused", False) and not numbers_differ(text, out):
+                # nicht für eine überholte Fassung und nicht bei anderen Zahlen (dann entscheidet recheck_numbers)
+                if wanted() and text == self._pre_text and not numbers_differ(text, out):
                     self.speaker.prefetch(self._polish(text, out, lang, dst, polite, "google"), dst, gen)
-            _BG_POOL.submit(pretranslate, text, lang, dst, polite, voice)
+            _BG_POOL.submit(pretranslate, text, lang, dst, polite, voice, wanted)
             return True
         except Exception as e:                      # noqa: BLE001 – optional
             log({"pre": "vorab-übersetzung-fehler", "err": _errtxt(e)})

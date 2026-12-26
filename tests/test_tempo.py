@@ -107,7 +107,9 @@ def test_vorab_stimme_wird_uebernommen_und_ueberholte_beendet(monkeypatch):
 
 def test_vorab_stimme_nur_fuer_die_neueste_fassung(monkeypatch):
     jobs, heard = [], []
-    monkeypatch.setattr(d, "_BG_POOL", types.SimpleNamespace(submit=lambda fn, *a: jobs.append(a[-1])))
+    monkeypatch.setattr(d, "_BG_POOL", types.SimpleNamespace(submit=lambda fn, *a: jobs.append(a)))
+    monkeypatch.setattr(d, "google_translate", lambda *a: "ผมเหนื่อยและหิว")
+    monkeypatch.setattr(d, "_CACHE", collections.OrderedDict())
     monkeypatch.setitem(d.LLM, "on", False)
     monkeypatch.setitem(d.PRIVATE, "on", False)
     e = d.Engine.__new__(d.Engine)
@@ -115,15 +117,21 @@ def test_vorab_stimme_nur_fuer_die_neueste_fassung(monkeypatch):
     e.speaker = types.SimpleNamespace(prefetch=lambda text, lang, gen: heard.append(text))
     for text in ("I am tired", "I am tired and hungry", "I am tired and hungry"):    # weitergesprochen, dann Atmen
         assert e._pretranslate(text, "en")
-    for voice, out in zip(jobs, ("ผมเหนื่อย", "ผมเหนื่อยและหิว", None)):       # die dritte entfällt (läuft schon)
+    for job, out in zip(jobs, ("ผมเหนื่อย", "ผมเหนื่อยและหิว", None)):         # die dritte entfällt (läuft schon)
         if out:
-            voice(out)
+            job[4](out)
     assert len(heard) == 1 and "หิว" in heard[0]
-    e.paused = True                                                 # „Pause“, während Google noch rechnet
-    jobs[-1]("ผมเหนื่อยและหิว")
-    assert len(heard) == 1
+    e.paused = True                                                 # „Pause“: weder Google noch die Stimme
+    assert not d.pretranslate(*jobs[-1])
+    jobs[-1][4]("ผมเหนื่อยและหิว")
     e.paused = False
+    assert len(heard) == 1 and d.pretranslate(*jobs[-1]) and len(heard) == 2
+    d.CANCEL["gen"] += 1                                            # Stopp oder „clear“ ebenso
+    d._CACHE.clear()
+    assert not d.pretranslate(*jobs[-1]) and len(heard) == 2
     assert not e._pretranslate("Translator, pause", "en")                         # Sprachbefehle gehen nie hinaus
+    monkeypatch.setattr(d, "PAIR", ["de", "th"])
+    assert not e._pretranslate("Translator, Pause.", "de")
 
 
 def test_thai_stimme_doppelt_und_nach_fehlschlag_noch_einmal(monkeypatch):

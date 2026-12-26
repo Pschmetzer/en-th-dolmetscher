@@ -632,6 +632,10 @@ def test_vorab_geht_nur_hinaus_was_auch_uebersetzt_wird(monkeypatch):
     lao = (("lo", 0.6), ("th", 0.2), ("en", 0.01))
     assert both(satz) and both(satz, -0.5, lao)
     assert not both(satz, -0.9, lao)                       # Thai nur über asiatische Labels: strengere Schwelle
+    assert both(satz, -0.9, (("th", 0.28), ("en", 0.1), ("lo", 0.01)))             # … sonst die normale
+    e.lock = "en"                                          # nur Englisch: Thai fällt weg, auch als „Lao“ gehört
+    assert not both("Where is the toilet?", -0.3, (("lo", 0.4), ("th", 0.3), ("en", 0.1)))
+    e.lock = "auto"
     assert not both("Recover, recover, recover.", -0.5, (("en", 0.9), ("th", 0.01)))             # Kichern
     d.note_spoken(satz, "th")
     assert not both(satz)                                  # Echo der eigenen Stimme
