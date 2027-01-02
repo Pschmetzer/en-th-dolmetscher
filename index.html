@@ -1641,8 +1641,11 @@ function handleFinal(text, conf) {
   deliver(tr, text, m, $('autoswitch').checked && !convoIsOn() ? (mode === 'a' ? 'b' : 'a') : mode);   // Gesprächsmodus: jede Seite tippt selbst auf ihr Mikrofon
 }
 
+const convoRev = { outNear: 0, outFar: 0 };   // Stand je Gesprächshälfte: späte Übersetzungen überschreiben nichts Neueres
+function convoSide(lang) { return lang === pair.b ? 'outFar' : 'outNear'; }
 function deliver(el, text, m, next) {   // el = Übersetzungszeile; t() bleibt die Übersetzungsfunktion
   const my = el._job = (el._job || 0) + 1;
+  const side = convoSide(m.dst), rev = ++convoRev[side];   // Gesprächsmodus: Neueres auf dieser Hälfte gewinnt
   const slow3 = setTimeout(() => { if (el._job === my && el.textContent === '…') el.textContent = t('slowNet'); }, 3000);
   const job = translate(text, m.src, m.dst).then(res => {
     clearTimeout(slow3);
@@ -1652,7 +1655,7 @@ function deliver(el, text, m, next) {   // el = Übersetzungszeile; t() bleibt d
     if (res.via === 'mymemory') badge(el, t('viaFallback'));
     if (res.same) badge(el, t('notTranslated'));
     lastOut = { text: out, lang: m.tts };
-    if (convoIsOn()) convoShow(out, m.dst);
+    if (convoIsOn() && convoRev[side] === rev) convoShow(out, m.dst);
     if (m.dst === pair.b) { setPartnerText(out, m.dst); }   // Partneransicht zeigt nur die Sprache des Partners
     announce(out, m.dst);
     let item = null;   // Lernkarten zuletzt: ein Fehler dort darf Anzeige und Vorlesen nie verhindern
@@ -1665,7 +1668,7 @@ function deliver(el, text, m, next) {   // el = Übersetzungszeile; t() bleibt d
     if (el._job !== my) return null;
     el.textContent = navigator.onLine === false ? t('offlineFail') : t('translateFail');
     el.classList.add('err'); el.removeAttribute('lang');
-    if (convoIsOn()) convoShow(el.textContent, m.dst);
+    if (convoIsOn() && convoRev[side] === rev) convoShow(el.textContent, m.dst);
     if (e && e.detail) badge(el, e.detail);   // Anbieter und Grund (z. B. http 429): zum Kopieren für Fehlerberichte
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'small retry'; b.textContent = t('retry');
@@ -2839,13 +2842,14 @@ $('allergyImg').onclick = () => { const o = $('allergyOut').textContent; if (o) 
 // ---- Zwei Personen: geteilter Bildschirm, jede Seite tippt in ihrer Sprache (auch ohne Spracherkennung) ----
 function convoOpen(on) {
   const el = $('convo'); if (on === el.classList.contains('on')) return;
+  if (mode) setMode(null);   // Mikrofon nie ungefragt mitnehmen: beim Öffnen und Schliessen aus (vor convoBuild: Knöpfe zeigen den Stand)
   if (on) {
+    convoRev.outNear++; convoRev.outFar++;
     convoOpener = document.activeElement;
     $('hintNear').textContent = t('convoYou') + ' · ' + lname(pair.a); $('hintFar').textContent = t('convoHint') + ' · ' + LANGS[pair.b].native;
     $('inNear').lang = pair.a; $('inFar').lang = pair.b; $('outNear').textContent = ''; $('outFar').textContent = '';
     convoBuild();
   }
-  if (mode) setMode(null);   // Mikrofon nie ungefragt mitnehmen: beim Öffnen und Schliessen aus
   el.classList.toggle('on', on); el.setAttribute('aria-hidden', on ? 'false' : 'true'); $('main').inert = on;
   if (on) { try { history.pushState({ convo: 1 }, ''); } catch {} } else { try { if (history.state && history.state.convo) history.back(); } catch {} }   // Zurück-Taste schliesst den Bildschirm
   if (on) $('inNear').focus(); else if (convoOpener && convoOpener.focus) convoOpener.focus();
@@ -2859,7 +2863,7 @@ const CARD_TXT = {
   hi: ['मुझे नहीं पता', 'संख्या'], tr: ['Bilmiyorum', 'Sayı'], pl: ['Nie wiem', 'Liczba'], uk: ['Не знаю', 'Число'], lo: ['ບໍ່ຮູ້', 'ຕົວເລກ'],
 };
 function convoIsOn() { return $('convo').classList.contains('on'); }   // Funktionsdeklaration: setMode ruft sie auch vor dieser Zeile
-function convoShow(text, lang) { const o = $(lang === pair.b ? 'outFar' : 'outNear'); o.textContent = text; o.lang = lang; }
+function convoShow(text, lang) { const id = convoSide(lang), o = $(id); convoRev[id]++; o.textContent = text; o.lang = lang; }
 function convoMics() {
   for (const [id, k] of [['micNear', 'a'], ['micFar', 'b']]) {
     const b = $(id), on = mode === k, l = k === 'a' ? pair.a : pair.b;
@@ -2901,7 +2905,8 @@ function convoSend(from) {
   const text = inp.value.trim().slice(0, 500); if (!text) return;
   const src = near ? pair.a : pair.b, dst = near ? pair.b : pair.a;
   inp.value = ''; out.textContent = '…'; out.lang = dst;
-  translate(text, src, dst).then(r => { out.textContent = r.text; if ($('speak').checked) sayNow(r.text, dst); }, () => { out.textContent = t('trUnavailable'); });
+  const side = near ? 'outFar' : 'outNear', rev = ++convoRev[side];
+  translate(text, src, dst).then(r => { if (convoRev[side] !== rev) return; out.textContent = r.text; if ($('speak').checked) sayNow(r.text, dst); }, () => { if (convoRev[side] === rev) out.textContent = t('trUnavailable'); });
 }
 for (const w of ['Near', 'Far']) {
   const f = w.toLowerCase();
