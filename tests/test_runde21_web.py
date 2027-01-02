@@ -219,6 +219,14 @@ def test_conversation_mode_has_microphones_and_answer_cards():
     assert "chooseMode('a')" in SCRIPT and "if (mode) setMode(null);" in func("convoOpen")
 
 
+def test_conversation_mode_ignores_late_results_and_stops_mic_first():
+    for name in ("deliver", "convoSend"):
+        assert "convoRev[side] === rev" in func(name) or "convoRev[side] !== rev" in func(name), name
+    assert "convoRev[id]++" in SCRIPT.split("function convoShow(", 1)[1].split("\n", 1)[0]
+    opened = func("convoOpen")
+    assert opened.index("setMode(null)") < opened.index("convoBuild()")
+
+
 def test_card_image_and_ci_scan_present():
     assert "function cardCanvas(" in SCRIPT and "toBlob(" in SCRIPT and "navigator.canShare({ files: [file] })" in SCRIPT
     assert 'id="allergyImg"' in HTML and "'btnPartnerImg'" in SCRIPT or "id = 'btnPartnerImg'" in SCRIPT

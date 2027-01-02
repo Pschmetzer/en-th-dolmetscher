@@ -7486,7 +7486,7 @@ class Engine:
             text = said_555(text)
         sq = squash_repeats(text)
         hall = looks_hallucinated(sq, audio.size / SR, segs, lang)
-        if hall == "wiederholung" and sq != text:
+        if hall == "wiederholung" and sq != text and not greeting_loop(sq):
             hall = None
         if hall:
             return ""
@@ -7525,7 +7525,7 @@ class Engine:
             return None
         return big.detect_language(audio=audio, language_detection_segments=2)[2]
 
-    def prerecognize(self, uid, version, audio):
+    def prerecognize(self, uid, version, audio, rms=None):
         """Vorab-Erkennung nach kurzer Pause: Sprache + Text wie process() sie berechnen würde.
         Wird bei unveränderter Äußerung (nur Stille angehängt) wiederverwendet. Englisch mit
         Satzzeichen am Ende beendet die Äußerung sofort (Thai nicht: ครับ/นะ enden auch Teilsätze)."""
@@ -7561,7 +7561,8 @@ class Engine:
             return CANCEL["gen"] == gen and not pre_stale(uid, version)
         if (live() and (sum(self._pair_p(best).values()) >= MIN_LANG_P or (probs2 and accent_of(dict(probs2))))
                 and (other is None or p.get(other, 0.0) + (asian if other == "th" else 0.0) <= 0.5)
-                and lp >= (FOLDED_TH_LOGPROB if folded else MIN_LOGPROB.get(lang, -1.0)) and not is_junk(res[0])
+                and lp >= (FOLDED_TH_LOGPROB if folded else MIN_LOGPROB.get(lang, -1.0))
+                and not is_junk(res[0], 1.0 if rms is None else rms, dur)
                 and not looks_hallucinated(res[0], dur, res[2], lang)
                 and not looks_like_laugh_noise(res[0], dur, lp) and not is_echo(res[0], lang)):
             self._pretranslate(res[0], lang, live)
@@ -8833,7 +8834,7 @@ def segmenter(read, utts, sess=0, on_end=None):
                 # wirklich zu Ende, wird das Ergebnis wiederverwendet
                 pre_sent = True
                 pre_mark(uid, version)
-                utts.put(("pre", uid, version, np.concatenate(buf)))
+                utts.put(("pre", uid, version, np.concatenate(buf), peak_rms))
             elif (FAST["partial"] and silence == 0 and utts.qsize() == 0
                   and len(buf) * fdur - partial_at >= PARTIAL_EVERY):
                 partial_at = len(buf) * fdur
@@ -9611,7 +9612,7 @@ def work_loop(eng, utts, speak):
             if utts.qsize() == 0 or item[0] == "pre":   # Teiltext nur, wenn nichts anderes wartet
                 try:
                     if item[0] == "pre":
-                        eng.prerecognize(item[1], item[2], item[3])
+                        eng.prerecognize(*item[1:])   # uid, version, audio[, rms]
                     else:
                         eng.partial(item[1], item[2])
                 except Exception as e:

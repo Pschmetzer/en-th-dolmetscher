@@ -677,6 +677,17 @@ def test_vorab_geht_nur_hinaus_was_auch_uebersetzt_wird(monkeypatch):
     assert not vorab
     e.prerecognize("v", 3, audio)
     assert vorab == [satz]
+    vorab.clear()                                          # leise und kurz: "thank you" verwirft process() als Floskel
+    e._stt = lambda a, lang, **k: ("thank you", -0.3, [])
+    e.m_det = types.SimpleNamespace(
+        detect_language=lambda audio=None, language_detection_segments=2: ("en", 0.9, [("en", 0.9), ("th", 0.01)]))
+    e.prerecognize("q", 0, audio[:d.SR], 0.005)
+    assert not vorab
+
+
+def test_neuerkennung_verwirft_gekuerzte_begruessungsschleife():
+    audio = np.full(d.SR * 5, 0.05, dtype=np.float32)
+    assert d.Engine._clean_reassigned("สวัสดีครับ" * 4, audio, [], "th") == ""
 
 
 def test_ws_speak_wiederholt_mit_frischer_verbindung(monkeypatch):
